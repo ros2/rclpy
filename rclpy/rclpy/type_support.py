@@ -19,10 +19,10 @@ from typing import Union
 
 from builtin_interfaces.msg import Time
 from rclpy.exceptions import NoTypeSupportImportedException
-from rosidl_pycommon.interface_base_classes import BaseAction
-from rosidl_pycommon.interface_base_classes import BaseImpl
-from rosidl_pycommon.interface_base_classes import BaseMessage
-from rosidl_pycommon.interface_base_classes import BaseService
+from rosidl_generator_py.interface_base_classes import BaseAction
+from rosidl_generator_py.interface_base_classes import BaseImpl
+from rosidl_generator_py.interface_base_classes import BaseMessage
+from rosidl_generator_py.interface_base_classes import BaseService
 from service_msgs.msg import ServiceEventInfo
 from typing_extensions import TypeAlias
 from unique_identifier_msgs.msg import UUID
