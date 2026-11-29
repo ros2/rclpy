@@ -33,6 +33,7 @@ from rclpy.executors import Executor
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.executors import ShutdownException
 from rclpy.executors import SingleThreadedExecutor
+from rclpy.executors import await_or_execute
 from rclpy.experimental import EventsExecutor
 from rclpy.task import Future
 from test_msgs.srv import Empty
@@ -275,6 +276,63 @@ class TestExecutor(unittest.TestCase):
                     called2 = True
 
                 tmr = self.node.create_timer(0.1, coroutine)
+                try:
+                    executor.spin_once(timeout_sec=1.23)
+                    self.assertTrue(called1)
+                    self.assertFalse(called2)
+
+                    called1 = False
+                    executor.spin_once(timeout_sec=0)
+                    self.assertFalse(called1)
+                    self.assertTrue(called2)
+                finally:
+                    self.node.destroy_timer(tmr)
+
+    def test_await_or_execute(self) -> None:
+        def sync_callback(value: int) -> int:
+            return value + 1
+
+        async def coroutine_callback(value: int) -> int:
+            return value + 1
+
+        class SyncCallable:
+
+            def __call__(self, value: int) -> int:
+                return value + 1
+
+        class AsyncCallable:
+
+            async def __call__(self, value: int) -> int:
+                return value + 1
+
+        self.assertEqual(42, asyncio.run(await_or_execute(sync_callback, 41)))
+        self.assertEqual(42, asyncio.run(await_or_execute(coroutine_callback, 41)))
+        self.assertEqual(42, asyncio.run(await_or_execute(SyncCallable(), 41)))
+        # Regression test: inspect.iscoroutinefunction() does not recognize
+        # callable objects whose __call__ is a coroutine function, so their
+        # coroutines used to be returned un-awaited instead of executed.
+        self.assertEqual(42, asyncio.run(await_or_execute(AsyncCallable(), 41)))
+
+    def test_execute_async_callable_object_timer(self) -> None:
+        self.assertIsNotNone(self.node.handle)
+        for cls in [SingleThreadedExecutor, EventsExecutor]:
+            with self.subTest(cls=cls):
+                executor = cls(context=self.context)
+                executor.add_node(self.node)
+
+                called1 = False
+                called2 = False
+
+                class AsyncCallable:
+
+                    async def __call__(self) -> None:
+                        nonlocal called1
+                        nonlocal called2
+                        called1 = True
+                        await asyncio.sleep(0)
+                        called2 = True
+
+                tmr = self.node.create_timer(0.1, AsyncCallable())
                 try:
                     executor.spin_once(timeout_sec=1.23)
                     self.assertTrue(called1)

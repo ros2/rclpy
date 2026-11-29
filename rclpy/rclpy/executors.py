@@ -199,15 +199,17 @@ class _WorkTracker:
 
 async def await_or_execute(callback: Callable[[*Ts], Awaitable[T] | T], *args: *Ts) -> T:
     """Await a callback if it is a coroutine, else execute it."""
-    if inspect.iscoroutinefunction(callback):
-        # Await a coroutine
+    # Decide from the returned value rather than checking the callback with
+    # inspect.iscoroutinefunction(): that check does not recognize callable
+    # objects whose __call__ is a coroutine function, so their coroutines
+    # were returned un-awaited (and eventually garbage collected) instead of
+    # being executed.
+    result = callback(*args)
+    if inspect.isawaitable(result):
+        # Await a coroutine (or other awaitable) returned by the callback
         # See https://github.com/python/typeshed/issues/15529
-        callback = cast(Callable[[*Ts], Awaitable[T]], callback)
-        return await callback(*args)
-    else:
-        # Call a normal function
-        callback = cast(Callable[[*Ts], T], callback)
-        return callback(*args)
+        return await cast(Awaitable[T], result)
+    return cast(T, result)
 
 
 class TimeoutException(Exception):
