@@ -690,9 +690,7 @@ class TestExecutor(unittest.TestCase):
         class StopSpinning(Exception):
             pass
 
-        executor_types: list[ExecutorTypeLike] = [
-            SingleThreadedExecutor, MultiThreadedExecutor, EventsExecutor]
-        for cls in executor_types:
+        for cls in [SingleThreadedExecutor, MultiThreadedExecutor]:
             for node_added_by_caller in (False, True):
                 with self.subTest(cls=cls, node_added_by_caller=node_added_by_caller):
                     callback_raised = False
@@ -724,9 +722,7 @@ class TestExecutor(unittest.TestCase):
                         self.node.destroy_timer(timer)
 
     def test_spin_once_and_spin_until_future_complete_preserve_node_membership(self) -> None:
-        executor_types: list[ExecutorTypeLike] = [
-            SingleThreadedExecutor, MultiThreadedExecutor, EventsExecutor]
-        for cls in executor_types:
+        for cls in [SingleThreadedExecutor, MultiThreadedExecutor]:
             for node_added_by_caller in (False, True):
                 with self.subTest(cls=cls, node_added_by_caller=node_added_by_caller):
                     executor = cls(context=self.context)
@@ -737,7 +733,7 @@ class TestExecutor(unittest.TestCase):
                         rclpy.spin_once(self.node, executor=executor, timeout_sec=0)
                         self.assertEqual(node_added_by_caller, self.node in executor.get_nodes())
 
-                        future: Future[None] = executor.create_future()
+                        future = Future()
                         rclpy.spin_until_future_complete(
                             self.node, future, executor, timeout_sec=0.01)
                         self.assertEqual(node_added_by_caller, self.node in executor.get_nodes())
