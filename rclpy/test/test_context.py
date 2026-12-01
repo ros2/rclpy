@@ -59,6 +59,33 @@ def test_on_shutdown_function() -> None:
     assert callback_called
 
 
+def test_try_shutdown_calls_callbacks_when_already_shutdown() -> None:
+    # Regression test: if the underlying context is already shut down out of band
+    # (e.g. by the rclpy signal handler), try_shutdown() must still invoke the
+    # callbacks registered via on_shutdown().
+    context = Context()
+    context.init()
+    assert context.ok()
+
+    callback_called = False
+
+    def on_shutdown() -> None:
+        nonlocal callback_called
+        callback_called = True
+
+    context.on_shutdown(on_shutdown)
+
+    # Shut the underlying context down without going through Context.shutdown(),
+    # simulating what the rclpy signal handler does.
+    with context.handle:
+        context.handle.shutdown()
+    assert not context.ok()
+
+    context.try_shutdown()
+
+    assert callback_called
+
+
 def test_context_manager() -> None:
     context = Context()
 
