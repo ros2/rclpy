@@ -29,11 +29,11 @@ from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.context import Context
 from rclpy.executors import _WorkTracker
+from rclpy.executors import await_or_execute
 from rclpy.executors import Executor
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.executors import ShutdownException
 from rclpy.executors import SingleThreadedExecutor
-from rclpy.executors import await_or_execute
 from rclpy.experimental import EventsExecutor
 from rclpy.task import Future
 from test_msgs.srv import Empty
@@ -312,6 +312,17 @@ class TestExecutor(unittest.TestCase):
         # callable objects whose __call__ is a coroutine function, so their
         # coroutines used to be returned un-awaited instead of executed.
         self.assertEqual(42, asyncio.run(await_or_execute(AsyncCallable(), 41)))
+
+        # Regression test: a synchronous callback returning a Future (an
+        # awaitable that is not a coroutine) must not be awaited -- the
+        # Future itself is the result. Awaiting it could deadlock a
+        # MutuallyExclusive callback group.
+        future: Future[int] = Future()
+
+        def future_callback(value: int) -> Future[int]:
+            return future
+
+        self.assertIs(future, asyncio.run(await_or_execute(future_callback, 41)))
 
     def test_execute_async_callable_object_timer(self) -> None:
         self.assertIsNotNone(self.node.handle)

@@ -205,10 +205,13 @@ async def await_or_execute(callback: Callable[[*Ts], Awaitable[T] | T], *args: *
     # were returned un-awaited (and eventually garbage collected) instead of
     # being executed.
     result = callback(*args)
-    if inspect.isawaitable(result):
-        # Await a coroutine (or other awaitable) returned by the callback
+    if inspect.iscoroutine(result):
+        # Await the coroutine returned by the callback
         # See https://github.com/python/typeshed/issues/15529
         return await cast(Awaitable[T], result)
+    # Any other awaitable (e.g. a Future returned by a synchronous callback)
+    # is returned un-awaited: awaiting it here could deadlock a
+    # MutuallyExclusive callback group.
     return cast(T, result)
 
 
