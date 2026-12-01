@@ -182,9 +182,13 @@ class Context(ContextManager['Context']):
             return
         with self.__context:
             with self._lock:
-                if not self.__context.ok():
-                    return
-                self._cleanup()
+                if self.__context.ok():
+                    self._cleanup()
+                # If the underlying context is already shut down (for example by the
+                # rclpy signal handler), _cleanup() is skipped, but the on_shutdown
+                # callbacks registered via on_shutdown() must still be invoked.
+                # _call_on_shutdown_callbacks() clears the list, so running it here is
+                # safe even if the callbacks were already called by a prior shutdown.
             self._after_cleanup()
 
     def _remove_callback(self, weak_method: 'weakref.WeakMethod[MethodType]') -> None:
