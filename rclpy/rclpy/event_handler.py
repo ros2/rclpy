@@ -25,6 +25,7 @@ from typing import Union
 
 import rclpy
 from rclpy.callback_groups import CallbackGroup
+from rclpy.exceptions import InvalidHandle
 from rclpy.impl.implementation_singleton import rclpy_implementation as _rclpy
 from rclpy.logging import get_logger
 from rclpy.qos import qos_policy_name_from_kind
@@ -170,8 +171,13 @@ class EventHandler(Waitable[EventHandlerData]):
         """Take stuff from lower level so the wait set doesn't immediately wake again."""
         if self._ready_to_take_data:
             self._ready_to_take_data = False
-            with self.__event:
-                return self.__event.take_event()
+            try:
+                with self.__event:
+                    return self.__event.take_event()
+            except InvalidHandle:
+                # The event was destroyed after it was reported ready, so there is
+                # nothing left to take.
+                pass
         return None
 
     async def execute(self, taken_data: EventHandlerData) -> None:
@@ -185,9 +191,14 @@ class EventHandler(Waitable[EventHandlerData]):
         return NumberOfEntities(num_events=1)
 
     def add_to_wait_set(self, wait_set: _rclpy.WaitSet) -> None:
-        """Add entities to wait set."""
-        with self.__event:
-            self._event_index = wait_set.add_event(self.__event)
+        """
+        Add entities to wait set.
+
+        The caller must have entered this waitable, which keeps the event alive. Entering
+        the event again here would raise InvalidHandle if destruction was requested in the
+        meantime, even though the event is still valid.
+        """
+        self._event_index = wait_set.add_event(self.__event)
 
     def __enter__(self) -> None:
         """Mark event as in-use to prevent destruction while waiting on it."""
