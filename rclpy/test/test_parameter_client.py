@@ -192,12 +192,12 @@ class TestParameterClient(unittest.TestCase):
         assert describe_results.descriptors[0].type == ParameterType.PARAMETER_STRING
         assert describe_results.descriptors[0].name == 'uninitialized_parameter'
 
-        # The value should be empty
+        # The value should be not set
         get_future = self.client.get_parameters(['uninitialized_parameter'])
         self.executor.spin_until_future_complete(get_future)
         get_results = get_future.result()
         assert get_results is not None
-        assert get_results.values == []
+        assert [v.type for v in get_results.values] == [ParameterType.PARAMETER_NOT_SET]
 
         self.target_node.undeclare_parameter('uninitialized_parameter')
 
