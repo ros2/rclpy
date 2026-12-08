@@ -2,6 +2,17 @@
 Changelog for package rclpy
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+10.0.12 (2026-12-07)
+--------------------
+
+* Preserve pre-attached nodes in ``rclpy.spin()`` (`#1743 <https://github.com/ros2/rclpy/issues/1743>`_) (`#1793 <https://github.com/ros2/rclpy/issues/1793>`_)
+* Fix race condition in ``MultiThreadedExecutor`` when future completes before checking in ``spin_until_future_complete`` (`#1662 <https://github.com/ros2/rclpy/issues/1662>`_) (`#1792 <https://github.com/ros2/rclpy/issues/1792>`_)
+* Fix ``EventsExecutor`` dispatch of subscription callbacks that take ``MessageInfo`` (`#1777 <https://github.com/ros2/rclpy/issues/1777>`_) (`#1782 <https://github.com/ros2/rclpy/issues/1782>`_)
+* Shut down contexts before waking executors on ``SIGINT``/``SIGTERM`` (`#1764 <https://github.com/ros2/rclpy/issues/1764>`_) (`#1765 <https://github.com/ros2/rclpy/issues/1765>`_)
+* Notify ``AsyncNode`` on new events via socket (`#1723 <https://github.com/ros2/rclpy/issues/1723>`_) (`#1754 <https://github.com/ros2/rclpy/issues/1754>`_)
+* Fix ``Context._cleanup()`` skipping every other tracked node on shutdown (`#1752 <https://github.com/ros2/rclpy/issues/1752>`_) (`#1755 <https://github.com/ros2/rclpy/issues/1755>`_)
+* Contributors: Alejandro Hernandez Cordero, Ayman El Balaa, Chris Lalancette, Cristobal Arroyo, Deepansh Raj Goel, Maurice Alexander Purnawan, Nadav Elkabets, Tomoya Fujita
+
 10.0.11 (2026-09-01)
 --------------------
 * Fix future-wait callback accumulation on every spin path (`#1702 <https://github.com/ros2/rclpy/issues/1702>`_) (`#1716 <https://github.com/ros2/rclpy/issues/1716>`_)
