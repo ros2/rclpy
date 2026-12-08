@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+import copy
 import math
 import time
 
@@ -1435,7 +1436,9 @@ class BaseNode(ABC):
 
     def _validate_qos_or_depth_parameter(self, qos_or_depth: Union[QoSProfile, int]) -> QoSProfile:
         if isinstance(qos_or_depth, QoSProfile):
-            return qos_or_depth
+            # Return a copy, so QoS overrides applied to the entity being created don't
+            # modify the caller's profile (e.g. a shared preset like qos_profile_sensor_data).
+            return copy.copy(qos_or_depth)
         elif isinstance(qos_or_depth, int):
             if qos_or_depth < 0:
                 raise ValueError('history depth must be greater than or equal to zero')
