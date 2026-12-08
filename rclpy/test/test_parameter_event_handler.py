@@ -293,6 +293,104 @@ class TestParameterEventHandler(unittest.TestCase):
         assert call_counter.first_callback_call_order == 2
         assert call_counter.second_callback_call_order == 1
 
+    def _run_event_in_thread(self, event: ParameterEvent) -> None:
+        # Run the event in another thread, so the test fails instead of hanging
+        # if the callbacks deadlock.
+        thread = threading.Thread(
+            target=self.parameter_event_handler.test_event, args=(event,), daemon=True)
+        thread.start()
+        thread.join(timeout=5.0)
+        assert not thread.is_alive(), 'event callback deadlocked'
+
+    def test_callbacks_can_add_and_remove_callbacks(self) -> None:
+        node_name = self.target_node.get_fully_qualified_name()
+        parameter_name = 'int_param'
+        event = ParameterEvent(
+            node=node_name,
+            changed_parameters=[
+                Parameter(parameter_name, Parameter.Type.INTEGER, 1).to_parameter_msg()])
+
+        calls = []
+        handles: dict[str, Any] = {}
+
+        def added_parameter_callback(_: ParameterMsg) -> None:
+            calls.append('added_parameter_callback')
+
+        def added_event_callback(_: ParameterEvent) -> None:
+            calls.append('added_event_callback')
+
+        def parameter_callback(_: ParameterMsg) -> None:
+            calls.append('parameter_callback')
+            # Remove itself and add new callbacks from inside a callback
+            self.parameter_event_handler.remove_parameter_callback(
+                handles['parameter_callback'])
+            handles['added_parameter_callback'] = \
+                self.parameter_event_handler.add_parameter_callback(
+                    parameter_name, node_name, added_parameter_callback)
+            handles['added_event_callback'] = \
+                self.parameter_event_handler.add_parameter_event_callback(
+                    added_event_callback)
+
+        def event_callback(_: ParameterEvent) -> None:
+            calls.append('event_callback')
+            # Remove itself from inside a callback
+            self.parameter_event_handler.remove_parameter_event_callback(
+                handles['event_callback'])
+
+        handles['parameter_callback'] = self.parameter_event_handler.add_parameter_callback(
+            parameter_name, node_name, parameter_callback)
+        handles['event_callback'] = self.parameter_event_handler.add_parameter_event_callback(
+            event_callback)
+
+        self._run_event_in_thread(event)
+        # Callbacks added while handling an event are called from the next event on
+        assert calls == ['parameter_callback', 'event_callback']
+
+        calls.clear()
+        self._run_event_in_thread(event)
+        # The removed callbacks are not called anymore
+        assert calls == ['added_parameter_callback', 'added_event_callback']
+
+    def test_callback_removed_by_earlier_callback_is_not_called(self) -> None:
+        node_name = self.target_node.get_fully_qualified_name()
+        parameter_name = 'int_param'
+        event = ParameterEvent(
+            node=node_name,
+            changed_parameters=[
+                Parameter(parameter_name, Parameter.Type.INTEGER, 1).to_parameter_msg()])
+
+        calls = []
+        handles: dict[str, Any] = {}
+
+        def first_parameter_callback(_: ParameterMsg) -> None:
+            calls.append('first_parameter_callback')
+            self.parameter_event_handler.remove_parameter_callback(
+                handles['second_parameter_callback'])
+
+        def second_parameter_callback(_: ParameterMsg) -> None:
+            calls.append('second_parameter_callback')
+
+        def first_event_callback(_: ParameterEvent) -> None:
+            calls.append('first_event_callback')
+            self.parameter_event_handler.remove_parameter_event_callback(
+                handles['second_event_callback'])
+
+        def second_event_callback(_: ParameterEvent) -> None:
+            calls.append('second_event_callback')
+
+        # Callbacks are called in FILO order, so add the second callbacks first
+        handles['second_parameter_callback'] = \
+            self.parameter_event_handler.add_parameter_callback(
+                parameter_name, node_name, second_parameter_callback)
+        self.parameter_event_handler.add_parameter_callback(
+            parameter_name, node_name, first_parameter_callback)
+        handles['second_event_callback'] = \
+            self.parameter_event_handler.add_parameter_event_callback(second_event_callback)
+        self.parameter_event_handler.add_parameter_event_callback(first_event_callback)
+
+        self._run_event_in_thread(event)
+        assert calls == ['first_parameter_callback', 'first_event_callback']
+
     def test_resolve_path_empty_path(self) -> None:
         assert '/rclpy/test_parameter_event_handler' ==\
                self.parameter_event_handler._resolve_path()
