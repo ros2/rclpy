@@ -417,6 +417,68 @@ class TestActionServer(unittest.TestCase):
         action_server.destroy()
         executor.shutdown()
 
+    def test_cancel_multiple_goals_some_rejected(self) -> None:
+        server_goal_handles = []
+
+        def handle_accepted_callback(gh: ServerGoalHandle[Fibonacci.Goal,
+                                                          Fibonacci.Result,
+                                                          Fibonacci.Feedback,
+                                                          Fibonacci.Impl]) -> None:
+            server_goal_handles.append(gh)
+
+        goal_uuids = [UUID(uuid=list(uuid.uuid4().bytes)) for _ in range(4)]
+        cancel_requests = []
+        rejected = set()
+
+        def cancel_callback(goal_handle: ServerGoalHandle[Any, Any, Any, Any]) -> CancelResponse:
+            goal_uuid = bytes(goal_handle.goal_id.uuid)
+            cancel_requests.append(goal_uuid)
+            # Reject the first and third cancel requests, accept the others
+            if len(cancel_requests) in (1, 3):
+                rejected.add(goal_uuid)
+                return CancelResponse.REJECT
+            return CancelResponse.ACCEPT
+
+        action_server = ActionServer(
+            self.node,
+            Fibonacci,
+            'fibonacci',
+            callback_group=ReentrantCallbackGroup(),
+            execute_callback=self.execute_goal_callback,
+            handle_accepted_callback=handle_accepted_callback,
+            cancel_callback=cancel_callback,
+        )
+
+        for goal_uuid in goal_uuids:
+            goal_msg = Fibonacci.Impl.SendGoalService.Request()
+            goal_msg.goal_id = goal_uuid
+            goal_future = self.mock_action_client.send_goal(goal_msg)
+            rclpy.spin_until_future_complete(self.node, goal_future, self.executor)
+            send_goal_response = goal_future.result()
+            assert send_goal_response
+            self.assertTrue(send_goal_response.accepted)
+        self.assertEqual(len(server_goal_handles), len(goal_uuids))
+
+        # Cancel all goals (zero goal ID and zero stamp)
+        cancel_future = self.mock_action_client.cancel_goal(CancelGoal.Request())
+        rclpy.spin_until_future_complete(self.node, cancel_future, self.executor)
+        cancel_result = cancel_future.result()
+        assert cancel_result
+
+        # The cancel callback is called once for every goal
+        self.assertEqual(sorted(cancel_requests), sorted(bytes(u.uuid) for u in goal_uuids))
+        # Only the goals whose cancellation was accepted are reported as canceling
+        canceling = sorted(bytes(info.goal_id.uuid) for info in cancel_result.goals_canceling)
+        self.assertEqual(
+            canceling, sorted(bytes(u.uuid) for u in goal_uuids if bytes(u.uuid) not in rejected))
+        for gh in server_goal_handles:
+            if bytes(gh.goal_id.uuid) in rejected:
+                self.assertEqual(gh.status, GoalStatus.STATUS_ACCEPTED)
+            else:
+                self.assertEqual(gh.status, GoalStatus.STATUS_CANCELING)
+
+        action_server.destroy()
+
     def test_cancel_deferred_goal(self) -> None:
         server_goal_handle = None
 

@@ -493,7 +493,8 @@ class ActionServer(Generic[GoalT, ResultT, FeedbackT, ImplT],
             cancel_response = self._handle.process_cancel_request(
                 cancel_request, self._action_type.Impl.CancelGoalService.Response)
 
-        for goal_info in cancel_response.goals_canceling:
+        # Iterate over a copy, since goals are removed from the response in the loop
+        for goal_info in list(cancel_response.goals_canceling):
             goal_uuid = bytes(goal_info.goal_id.uuid)
             if goal_uuid not in self._goal_handles:
                 # Possibly the user doesn't care to track the goal handle
