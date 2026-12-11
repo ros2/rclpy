@@ -179,6 +179,24 @@ if(BUILD_TESTING)
     ament_cmake_ros_core::ament_ros_cxx_standard
     pybind11::embed)
 
+  ament_add_gtest(test_names_and_types
+    test/test_names_and_types.cpp
+    src/rclpy/exceptions.cpp
+    src/rclpy/utils.cpp)
+  target_include_directories(test_names_and_types PRIVATE src/rclpy)
+  target_link_libraries(test_names_and_types
+    ament_cmake_ros_core::ament_ros_cxx_standard
+    pybind11::embed
+    rcl::rcl
+    rcl_action::rcl_action
+    rcpputils::rcpputils
+    rcutils::rcutils
+    rosidl_runtime_c::rosidl_runtime_c)
+  # Same reason as test_rcl_callback_manager below.
+  set_target_properties(test_names_and_types PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON)
+
   ament_add_gtest(test_rcl_callback_manager
     test/test_rcl_callback_manager.cpp
     src/rclpy/events_executor/events_queue.cpp
