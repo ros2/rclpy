@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 import weakref
 
 from rcl_interfaces.msg import ListParametersResult
+from rcl_interfaces.msg import ParameterValue
 from rcl_interfaces.msg import SetParametersResult
 from rcl_interfaces.srv import DescribeParameters, GetParameters, GetParameterTypes
 from rcl_interfaces.srv import ListParameters, SetParameters, SetParametersAtomically
@@ -94,12 +95,15 @@ class ParameterService:
         node = self._get_node()
         for name in request.names:
             try:
-                param = node.get_parameter(name)
-            except (ParameterNotDeclaredException, ParameterUninitializedException) as ex:
+                value = node.get_parameter(name).get_parameter_value()
+            except ParameterUninitializedException:
+                # The reply has one value per name, PARAMETER_NOT_SET if it has no value yet.
+                value = ParameterValue()
+            except ParameterNotDeclaredException as ex:
                 node.get_logger().warning(f'Failed to get parameters: {ex}')
                 response.values = []
                 return response
-            response.values.append(param.get_parameter_value())
+            response.values.append(value)
         return response
 
     def _get_parameter_types_callback(

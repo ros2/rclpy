@@ -67,14 +67,33 @@ class TestParameterService(unittest.TestCase):
         assert descr_results.descriptors[0].type == ParameterType.PARAMETER_STRING
         assert descr_results.descriptors[0].name == 'uninitialized_parameter'
 
-        # The value should be empty
+        # The value should be not set
         get_request = GetParameters.Request()
         get_request.names = ['uninitialized_parameter']
         get_future = self.get_parameter_client.call_async(get_request)
         self.executor.spin_until_future_complete(get_future)
         get_results = get_future.result()
         assert get_results is not None
-        assert get_results.values == []
+        assert [v.type for v in get_results.values] == [ParameterType.PARAMETER_NOT_SET]
+
+    def test_uninitialized_parameter_does_not_hide_others(self) -> None:
+        self.test_node.declare_parameter('first', 1)
+        self.test_node.declare_parameter('uninitialized_parameter', Parameter.Type.STRING)
+        self.test_node.declare_parameter('last', 'value')
+
+        get_request = GetParameters.Request()
+        get_request.names = ['first', 'uninitialized_parameter', 'last']
+        get_future = self.get_parameter_client.call_async(get_request)
+        self.executor.spin_until_future_complete(get_future)
+        get_results = get_future.result()
+        assert get_results is not None
+        assert [v.type for v in get_results.values] == [
+            ParameterType.PARAMETER_INTEGER,
+            ParameterType.PARAMETER_NOT_SET,
+            ParameterType.PARAMETER_STRING,
+        ]
+        assert get_results.values[0].integer_value == 1
+        assert get_results.values[2].string_value == 'value'
 
 
 if __name__ == '__main__':
