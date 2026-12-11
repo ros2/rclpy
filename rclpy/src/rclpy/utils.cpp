@@ -26,6 +26,7 @@
 #include <rmw/types.h>
 
 #include <cassert>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <string>
@@ -39,6 +40,22 @@
 namespace rclpy
 {
 
+namespace
+{
+// Names and types in the graph can come from any participant on the DDS domain, so they are not
+// guaranteed to be valid UTF-8. Replace invalid bytes with U+FFFD, like rosidl_generator_py does
+// for string fields, so one bad entry does not make the whole graph query raise.
+py::str
+decode_graph_string(const char * value)
+{
+  PyObject * decoded = PyUnicode_DecodeUTF8(value, std::strlen(value), "replace");
+  if (nullptr == decoded) {
+    throw py::error_already_set();
+  }
+  return py::reinterpret_steal<py::str>(decoded);
+}
+}  // namespace
+
 py::list
 convert_to_py_names_and_types(const rcl_names_and_types_t * names_and_types)
 {
@@ -48,10 +65,10 @@ convert_to_py_names_and_types(const rcl_names_and_types_t * names_and_types)
   for (size_t i = 0u; i < names_and_types->names.size; ++i) {
     py::list py_types(names_and_types->types[i].size);
     for (size_t j = 0u; j < names_and_types->types[i].size; ++j) {
-      py_types[j] = py::str(names_and_types->types[i].data[j]);
+      py_types[j] = decode_graph_string(names_and_types->types[i].data[j]);
     }
     py_names_and_types[i] = py::make_tuple(
-      py::str(names_and_types->names.data[i]), py_types);
+      decode_graph_string(names_and_types->names.data[i]), py_types);
   }
   return py_names_and_types;
 }
