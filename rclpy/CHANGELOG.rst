@@ -2,8 +2,8 @@
 Changelog for package rclpy
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+11.1.0 (2026-12-11)
+-------------------
 * Import the interface base classes from rosidl_generator_py (`#1808 <https://github.com/ros2/rclpy/issues/1808>`_)
   The interface base classes moved from rosidl_pycommon, which is a code
   generation helper, to rosidl_generator_py.  Import them from there, and
