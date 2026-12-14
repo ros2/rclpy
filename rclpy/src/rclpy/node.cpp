@@ -212,21 +212,8 @@ Node::get_names_impl(bool get_enclaves)
       }
     });
 
-  py::list pynode_names_and_namespaces(node_names.size);
-  for (size_t idx = 0; idx < node_names.size; ++idx) {
-    if (get_enclaves) {
-      pynode_names_and_namespaces[idx] = py::make_tuple(
-        py::str(node_names.data[idx]),
-        py::str(node_namespaces.data[idx]),
-        py::str(enclaves.data[idx]));
-    } else {
-      pynode_names_and_namespaces[idx] = py::make_tuple(
-        py::str(node_names.data[idx]),
-        py::str(node_namespaces.data[idx]));
-    }
-  }
-
-  return pynode_names_and_namespaces;
+  return convert_to_py_node_names_and_namespaces(
+    &node_names, &node_namespaces, get_enclaves ? &enclaves : nullptr);
 }
 
 py::list
