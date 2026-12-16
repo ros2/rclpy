@@ -19,6 +19,7 @@ import unittest
 from unittest.mock import Mock
 
 import rclpy
+from rclpy.event_handler import publisher_event_type_is_supported
 from rclpy.event_handler import PublisherEventCallbacks
 from rclpy.event_handler import QoSLivelinessChangedInfo
 from rclpy.event_handler import QoSLivelinessLostInfo
@@ -30,6 +31,7 @@ from rclpy.event_handler import QoSRequestedDeadlineMissedInfo
 from rclpy.event_handler import QoSRequestedIncompatibleQoSInfo
 from rclpy.event_handler import QoSSubscriptionEventType
 from rclpy.event_handler import QoSSubscriptionMatchedInfo
+from rclpy.event_handler import subscription_event_type_is_supported
 from rclpy.event_handler import SubscriptionEventCallbacks
 from rclpy.impl.implementation_singleton import rclpy_implementation as _rclpy
 from rclpy.publisher import Publisher
@@ -79,7 +81,8 @@ class TestQoSEvent(unittest.TestCase):
         self.assertEqual(len(publisher.event_handlers), expected_num_event_handlers)
         self.node.destroy_publisher(publisher)
 
-        if _rclpy.rclpy_get_rmw_implementation_identifier() != 'rmw_zenoh_cpp':
+        if publisher_event_type_is_supported(
+                QoSPublisherEventType.RCL_PUBLISHER_OFFERED_DEADLINE_MISSED):
             # Arg with one of the callbacks
             callbacks.deadline = deadline_callback
             expected_num_event_handlers += 1
@@ -123,7 +126,8 @@ class TestQoSEvent(unittest.TestCase):
         self.assertEqual(len(subscription.event_handlers), expected_num_event_handlers)
         self.node.destroy_subscription(subscription)
 
-        if _rclpy.rclpy_get_rmw_implementation_identifier() != 'rmw_zenoh_cpp':
+        if subscription_event_type_is_supported(
+                QoSSubscriptionEventType.RCL_SUBSCRIPTION_REQUESTED_DEADLINE_MISSED):
             # Arg with one of the callbacks
             callbacks.deadline = deadline_callback
             expected_num_event_handlers += 1
@@ -221,7 +225,8 @@ class TestQoSEvent(unittest.TestCase):
     def test_publisher_event_create_destroy(self) -> None:
         publisher = self.node.create_publisher(EmptyMsg, self.topic_name, 10)
 
-        if _rclpy.rclpy_get_rmw_implementation_identifier() != 'rmw_zenoh_cpp':
+        if publisher_event_type_is_supported(
+                QoSPublisherEventType.RCL_PUBLISHER_OFFERED_DEADLINE_MISSED):
             self._do_create_destroy(
                 publisher, QoSPublisherEventType.RCL_PUBLISHER_OFFERED_DEADLINE_MISSED)
             self._do_create_destroy(
@@ -236,7 +241,8 @@ class TestQoSEvent(unittest.TestCase):
         message_callback = Mock()
         subscription = self.node.create_subscription(
             EmptyMsg, self.topic_name, message_callback, 10)
-        if _rclpy.rclpy_get_rmw_implementation_identifier() != 'rmw_zenoh_cpp':
+        if subscription_event_type_is_supported(
+                QoSSubscriptionEventType.RCL_SUBSCRIPTION_REQUESTED_DEADLINE_MISSED):
             self._do_create_destroy(
                 subscription, QoSSubscriptionEventType.RCL_SUBSCRIPTION_LIVELINESS_CHANGED)
             self._do_create_destroy(
@@ -255,7 +261,8 @@ class TestQoSEvent(unittest.TestCase):
         with self.context.handle:
             wait_set = _rclpy.WaitSet(0, 0, 0, 0, 0, 3, self.context.handle)
 
-        if _rclpy.rclpy_get_rmw_implementation_identifier() != 'rmw_zenoh_cpp':
+        if publisher_event_type_is_supported(
+                QoSPublisherEventType.RCL_PUBLISHER_OFFERED_DEADLINE_MISSED):
             deadline_event_handle = self._create_event_handle(
                 publisher, QoSPublisherEventType.RCL_PUBLISHER_OFFERED_DEADLINE_MISSED)
             with deadline_event_handle:
@@ -327,7 +334,8 @@ class TestQoSEvent(unittest.TestCase):
         with self.context.handle:
             wait_set = _rclpy.WaitSet(0, 0, 0, 0, 0, 3, self.context.handle)
 
-        if _rclpy.rclpy_get_rmw_implementation_identifier() != 'rmw_zenoh_cpp':
+        if subscription_event_type_is_supported(
+                QoSSubscriptionEventType.RCL_SUBSCRIPTION_REQUESTED_DEADLINE_MISSED):
 
             deadline_event_handle = self._create_event_handle(
                 subscription, QoSSubscriptionEventType.RCL_SUBSCRIPTION_REQUESTED_DEADLINE_MISSED)
@@ -497,25 +505,18 @@ class TestQoSEvent(unittest.TestCase):
 
     def test_publisher_event_type_is_supported(self) -> None:
         """Test publisher_event_type_is_supported returns bool for all event types."""
-        from rclpy.event_handler import publisher_event_type_is_supported
-
         for event_type in QoSPublisherEventType.__members__.values():
             result = publisher_event_type_is_supported(event_type)
             self.assertIsInstance(result, bool)
 
     def test_subscription_event_type_is_supported(self) -> None:
         """Test subscription_event_type_is_supported returns bool for all event types."""
-        from rclpy.event_handler import subscription_event_type_is_supported
-
         for event_type in QoSSubscriptionEventType.__members__.values():
             result = subscription_event_type_is_supported(event_type)
             self.assertIsInstance(result, bool)
 
     def test_event_type_is_supported_matched(self) -> None:
         """Test that MATCHED event types are reported as supported."""
-        from rclpy.event_handler import publisher_event_type_is_supported
-        from rclpy.event_handler import subscription_event_type_is_supported
-
         # MATCHED events should be supported across all RMW implementations.
         self.assertTrue(publisher_event_type_is_supported(
             QoSPublisherEventType.RCL_PUBLISHER_MATCHED))
