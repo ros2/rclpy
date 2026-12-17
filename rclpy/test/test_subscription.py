@@ -519,3 +519,30 @@ def test_subscription_content_filter_at_create_subscription(test_node: Node) -> 
 
     pub.destroy()
     sub.destroy()
+
+
+def test_subscription_raises_the_error_from_message_conversion(
+        test_node: Node, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The generated converter returns NULL with a Python exception set when the message
+    # constructor raises, for example KeyboardInterrupt at SIGINT. That exception must
+    # come out of spin, not a pybind11 "Unable to convert call argument" RuntimeError.
+    class ConversionError(Exception):
+        pass
+
+    def raise_conversion_error(self: Empty) -> None:
+        raise ConversionError()
+
+    topic_name = 'test_conversion_error_topic'
+    sub = test_node.create_subscription(Empty, topic_name, lambda msg: None, 10)
+    pub = test_node.create_publisher(Empty, topic_name, 10)
+    msg = Empty()  # built before the constructor is replaced
+    monkeypatch.setattr(Empty, '__init__', raise_conversion_error)
+
+    with pytest.raises(ConversionError):
+        end_time = time.time() + 5.0
+        while time.time() < end_time:
+            pub.publish(msg)
+            rclpy.spin_once(test_node, timeout_sec=0.2)
+
+    pub.destroy()
+    sub.destroy()
