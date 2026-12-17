@@ -232,6 +232,28 @@ class TestTime(unittest.TestCase):
         assert isinstance(duration2, Duration)
         assert duration2.nanoseconds == 1
 
+    def test_duration_message_conversions_saturate(self) -> None:
+        int32_max = 2**31 - 1
+        int32_min = -2**31
+        uint32_max = 2**32 - 1
+        cases = [
+            # Values at the edges of the message range are kept
+            (Duration(seconds=int32_max, nanoseconds=S_TO_NS - 1), (int32_max, S_TO_NS - 1)),
+            (Duration(seconds=int32_min, nanoseconds=1), (int32_min, 1)),
+            # Values outside of it saturate to {INT32_MAX, UINT32_MAX} or {INT32_MIN, 0},
+            # the limits rclcpp::Duration saturates to
+            (Duration(seconds=int32_max + 1), (int32_max, uint32_max)),
+            (Infinite, (int32_max, uint32_max)),
+            (Duration(seconds=int32_min, nanoseconds=-1), (int32_min, 0)),
+            (Duration(seconds=int32_min - 1), (int32_min, 0)),
+            (Duration(nanoseconds=-2**63), (int32_min, 0)),
+        ]
+        for duration, expected in cases:
+            builtins_msg = Builtins()
+            builtins_msg.duration_value = duration.to_msg()
+            assert (builtins_msg.duration_value.sec,
+                    builtins_msg.duration_value.nanosec) == expected, duration
+
     def test_seconds_nanoseconds(self) -> None:
         assert (1, int(5e8)) == Time(seconds=1, nanoseconds=5e8).seconds_nanoseconds()
         assert (1, int(5e8)) == Time(seconds=0, nanoseconds=15e8).seconds_nanoseconds()
