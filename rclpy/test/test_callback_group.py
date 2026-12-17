@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import gc
 import time
 from typing import TYPE_CHECKING
 import unittest
@@ -149,6 +150,21 @@ class TestCallbackGroup(unittest.TestCase):
         group.ending_execution(t1)
         self.assertTrue(group.can_execute(t2))
         self.assertTrue(group.beginning_execution(t2))
+
+    def test_collected_entities_are_removed(self) -> None:
+        for group in (ReentrantCallbackGroup(), MutuallyExclusiveCallbackGroup()):
+            with self.subTest(group=type(group).__name__):
+                live = self.node.create_timer(1.0, lambda: None, callback_group=group)
+                try:
+                    timer = self.node.create_timer(1.0, lambda: None, callback_group=group)
+                    self.assertEqual(len(group.entities), 2)
+                    self.assertTrue(self.node.destroy_timer(timer))
+                    del timer
+                    gc.collect()
+                    self.assertEqual(len(group.entities), 1)
+                    self.assertTrue(group.has_entity(live))
+                finally:
+                    self.node.destroy_timer(live)
 
     def test_create_timer_with_group(self) -> None:
         tmr1 = self.node.create_timer(1.0, lambda: None)
