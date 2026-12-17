@@ -42,13 +42,23 @@ class CallbackGroup:
         super().__init__()
         self.entities: set[weakref.ReferenceType['Entity']] = set()
 
+        # The set owns the weak references, so the callback must not keep the set alive.
+        entities_ref = weakref.ref(self.entities)
+
+        def remove_entity(ref: weakref.ReferenceType['Entity']) -> None:
+            entities = entities_ref()
+            if entities is not None:
+                entities.discard(ref)
+
+        self._remove_entity = remove_entity
+
     def add_entity(self, entity: 'Entity') -> None:
         """
         Add an entity to the callback group.
 
         :param entity: a subscription, timer, client, service, or waitable instance.
         """
-        self.entities.add(weakref.ref(entity))
+        self.entities.add(weakref.ref(entity, self._remove_entity))
 
     def has_entity(self, entity: 'Entity') -> bool:
         """
