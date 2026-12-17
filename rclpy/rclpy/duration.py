@@ -18,6 +18,11 @@ import builtin_interfaces.msg
 from rclpy.constants import S_TO_NS
 from rclpy.impl.implementation_singleton import rclpy_implementation as _rclpy
 
+# Range of builtin_interfaces/msg/Duration fields (sec is int32, nanosec is uint32)
+_INT32_MAX = 2**31 - 1
+_INT32_MIN = -2**31
+_UINT32_MAX = 2**32 - 1
+
 
 class Duration:
     """A period between two time points, with nanosecond precision."""
@@ -105,10 +110,17 @@ class Duration:
         """
         Get duration as :class:`builtin_interfaces.msg.Duration`.
 
+        The message stores seconds as an int32, so durations outside its range
+        (including :data:`Infinite`) saturate to the same limits as rclcpp.
+
         :returns: duration as message
         :rtype: builtin_interfaces.msg.Duration
         """
         seconds, nanoseconds = divmod(self.nanoseconds, S_TO_NS)
+        if seconds > _INT32_MAX:
+            return builtin_interfaces.msg.Duration(sec=_INT32_MAX, nanosec=_UINT32_MAX)
+        if seconds < _INT32_MIN:
+            return builtin_interfaces.msg.Duration(sec=_INT32_MIN, nanosec=0)
         return builtin_interfaces.msg.Duration(sec=seconds, nanosec=nanoseconds)
 
     @classmethod
