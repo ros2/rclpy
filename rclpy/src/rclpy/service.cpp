@@ -229,15 +229,10 @@ Service::set_on_new_request_wakeup(std::uintptr_t handle)
 void
 define_service(nb::object module)
 {
-  nb::class_<Service, Destroyable>(
-    module, "Service", nb::is_generic(),
-    nb::sig("class Service(Destroyable, typing.Generic[SrvRequestT, SrvResponseT])"))
+  nb::class_<Service, Destroyable>(module, "Service")
   .def(
     nb::init<Node &, nb::object, const std::string &, std::optional<rmw_qos_profile_t>>(),
-    nb::arg(), nb::arg(), nb::arg(), nb::arg().none(),
-    nb::sig(
-      "def __init__(self, node: Node, pysrv_type: type[Srv[SrvRequestT, SrvResponseT]], "
-      "name: str, pyqos_profile: rmw_qos_profile_t | None, /) -> None"))
+    nb::arg(), nb::arg(), nb::arg(), nb::arg().none())
   .def_prop_ro(
     "pointer", [](const Service & service) {
       return reinterpret_cast<size_t>(service.rcl_ptr());
@@ -248,20 +243,13 @@ define_service(nb::object module)
     "Get the name of the service")
   .def_prop_ro(
     "qos", &Service::get_qos_profile,
-    "Get the qos profile of the service",
-    nb::sig("def qos(self) -> _rmw_qos_profile_dict"))
+    "Get the qos profile of the service")
   .def(
     "service_send_response", &Service::service_send_response,
-    "Send a response",
-    nb::sig(
-      "def service_send_response(self, pyresponse: SrvResponseT, "
-      "header: rmw_request_id_t, /) -> None"))
+    "Send a response")
   .def(
     "service_take_request", &Service::service_take_request,
-    "Take a request from a given service",
-    nb::sig(
-      "def service_take_request(self, pyrequest_type: type[SrvRequestT], /)"
-      " -> tuple[SrvRequestT, rmw_service_info_t] | tuple[None, None]"))
+    "Take a request from a given service")
   .def(
     "configure_introspection", &Service::configure_introspection,
     nb::arg(), nb::arg().none(), nb::arg(),

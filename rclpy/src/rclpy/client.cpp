@@ -226,15 +226,10 @@ Client::set_on_new_response_wakeup(std::uintptr_t handle)
 void
 define_client(nb::object module)
 {
-  nb::class_<Client, Destroyable>(
-    module, "Client", nb::is_generic(),
-    nb::sig("class Client(Destroyable, typing.Generic[SrvRequestT, SrvResponseT])"))
+  nb::class_<Client, Destroyable>(module, "Client")
   .def(
     nb::init<Node &, nb::object, const std::string &, std::optional<rmw_qos_profile_t>>(),
-    nb::arg(), nb::arg(), nb::arg(), nb::arg().none(),
-    nb::sig(
-      "def __init__(self, node: Node, srv_type: type[Srv[SrvRequestT, SrvResponseT]], "
-      "srv_name: str, pyqos_profile: rmw_qos_profile_t | None, /) -> None"))
+    nb::arg(), nb::arg(), nb::arg(), nb::arg().none())
   .def_prop_ro(
     "service_name", &Client::get_service_name,
     "Get the name of the service")
@@ -245,17 +240,13 @@ define_client(nb::object module)
     "Get the address of the entity as an integer")
   .def(
     "send_request", &Client::send_request,
-    "Send a request",
-    nb::sig("def send_request(self, pyrequest: SrvRequestT, /) -> int"))
+    "Send a request")
   .def(
     "service_server_is_available", &Client::service_server_is_available,
     "Return true if the service server is available")
   .def(
     "take_response", &Client::take_response,
-    "Take a received response from an earlier request",
-    nb::sig(
-      "def take_response(self, pyresponse_type: type[SrvResponseT], /)"
-      " -> tuple[rmw_service_info_t, SrvResponseT] | tuple[None, None]"))
+    "Take a received response from an earlier request")
   .def(
     "configure_introspection", &Client::configure_introspection,
     nb::arg(), nb::arg().none(), nb::arg(),

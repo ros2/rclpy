@@ -343,9 +343,7 @@ ActionClient::configure_feedback_subscription_filter_remove_goal_id(nb::bytes go
 void
 define_action_client(nb::object module)
 {
-  nb::class_<ActionClient, Destroyable>(
-    module, "ActionClient", nb::is_generic(),
-    nb::sig("class ActionClient(Destroyable, typing.Generic[GoalT, ResultT, FeedbackT, ImplT])"))
+  nb::class_<ActionClient, Destroyable>(module, "ActionClient")
   .def(
     nb::init<Node &, nb::object, const char *, const rmw_qos_profile_t &,
     const rmw_qos_profile_t &, const rmw_qos_profile_t &,
@@ -358,16 +356,7 @@ define_action_client(nb::object module)
     "cancel_service_qos_profile"_a,
     "feedback_sub_qos_profile"_a,
     "status_sub_qos_profile"_a,
-    "enable_feedback_msg_optimization"_a = false,
-    nb::sig(
-      "def __init__(self, node: Node, "
-      "action_type: type[Action[GoalT, ResultT, FeedbackT, ImplT]], "
-      "action_name: str, goal_service_qos_profile: rmw_qos_profile_t, "
-      "result_service_qos_profile: rmw_qos_profile_t, "
-      "cancel_service_qos_profile: rmw_qos_profile_t, "
-      "feedback_sub_qos_profile: rmw_qos_profile_t, "
-      "status_sub_qos_profile: rmw_qos_profile_t, "
-      "enable_feedback_msg_optimization: bool = False) -> None"))
+    "enable_feedback_msg_optimization"_a = false)
   .def_prop_ro(
     "pointer", [](const ActionClient & action_client) {
       return reinterpret_cast<size_t>(action_client.rcl_ptr());
@@ -375,45 +364,28 @@ define_action_client(nb::object module)
     "Get the address of the entity as an integer")
   .def(
     "take_goal_response", &ActionClient::take_goal_response,
-    "Take an action goal response.",
-    nb::sig(
-      "def take_goal_response(self, pymsg_type: type[SendGoalServiceResponse], /)"
-      " -> tuple[int, SendGoalServiceResponse] | tuple[None, None]"))
+    "Take an action goal response.")
   .def(
     "send_result_request", &ActionClient::send_result_request,
-    "Send an action result request.",
-    nb::sig("def send_result_request(self, pyrequest: GetResultServiceRequest, /) -> int"))
+    "Send an action result request.")
   .def(
     "take_cancel_response", &ActionClient::take_cancel_response,
-    "Take an action cancel response.",
-    nb::sig(
-      "def take_cancel_response(self, pymsg_type: type[CancelGoal_Response], /)"
-      " -> tuple[int, CancelGoal_Response] | tuple[None, None]"))
+    "Take an action cancel response.")
   .def(
     "take_feedback", &ActionClient::take_feedback,
-    "Take a feedback message from a given action client.",
-    nb::sig(
-      "def take_feedback(self, pymsg_type: type[FeedbackMessage[FeedbackT]], /)"
-      " -> FeedbackMessage[FeedbackT] | None"))
+    "Take a feedback message from a given action client.")
   .def(
     "send_cancel_request", &ActionClient::send_cancel_request,
-    "Send an action cancel request.",
-    nb::sig(
-      "def send_cancel_request(self, pyrequest: CancelGoal_Request, /) -> int"))
+    "Send an action cancel request.")
   .def(
     "send_goal_request", &ActionClient::send_goal_request,
-    "Send an action goal request.",
-    nb::sig("def send_goal_request(self, pyrequest: SendGoalServiceRequest[GoalT], /) -> int"))
+    "Send an action goal request.")
   .def(
     "take_result_response", &ActionClient::take_result_response,
-    "Take an action result response.",
-    nb::sig(
-      "def take_result_response(self, pymsg_type: type[GetResultServiceResponse[ResultT]], /)"
-      " -> tuple[int, GetResultServiceResponse[ResultT]] | tuple[None, None]"))
+    "Take an action result response.")
   .def(
     "get_num_entities", &ActionClient::get_num_entities,
-    "Get the number of wait set entities that make up an action entity.",
-    nb::sig("def get_num_entities(self) -> tuple[int, int, int, int, int]"))
+    "Get the number of wait set entities that make up an action entity.")
   .def(
     "is_action_server_available", &ActionClient::is_action_server_available,
     "Check if an action server is available for the given action client.")
@@ -422,13 +394,10 @@ define_action_client(nb::object module)
     "Add an action entity to a wait set.")
   .def(
     "is_ready", &ActionClient::is_ready,
-    "Check if an action entity has any ready wait set entities.",
-    nb::sig("def is_ready(self, wait_set: WaitSet, /) -> tuple[bool, bool, bool, bool, bool]"))
+    "Check if an action entity has any ready wait set entities.")
   .def(
     "take_status", &ActionClient::take_status,
-    "Take an action status response.",
-    nb::sig(
-      "def take_status(self, pymsg_type: type[GoalStatusArray], /) -> GoalStatusArray | None"))
+    "Take an action status response.")
   .def(
     "configure_introspection", &ActionClient::configure_introspection,
     nb::arg(), nb::arg().none(), nb::arg(),

@@ -385,20 +385,11 @@ ActionServer::configure_introspection(
 void
 define_action_server(nb::object module)
 {
-  nb::class_<ActionServer, Destroyable>(
-    module, "ActionServer", nb::is_generic(),
-    nb::sig("class ActionServer(Destroyable, typing.Generic[GoalT, ResultT, FeedbackT, ImplT])"))
+  nb::class_<ActionServer, Destroyable>(module, "ActionServer")
   .def(
     nb::init<Node &, const rclpy::Clock &, nb::object, const char *,
     const rmw_qos_profile_t &, const rmw_qos_profile_t &, const rmw_qos_profile_t &,
-    const rmw_qos_profile_t &, const rmw_qos_profile_t &, double>(),
-    nb::sig(
-      "def __init__(self, node: Node, rclpy_clock: Clock, "
-      "pyaction_type: type[Action[GoalT, ResultT, FeedbackT, ImplT]], "
-      "action_name: str, goal_service_qos: rmw_qos_profile_t, "
-      "result_service_qos: rmw_qos_profile_t, cancel_service_qos: rmw_qos_profile_t, "
-      "feedback_topic_qos: rmw_qos_profile_t, status_topic_qos: rmw_qos_profile_t, "
-      "result_timeout: float, /) -> None"))
+    const rmw_qos_profile_t &, const rmw_qos_profile_t &, double>())
   .def_prop_ro(
     "pointer", [](const ActionServer & action_server) {
       return reinterpret_cast<size_t>(action_server.rcl_ptr());
@@ -406,44 +397,25 @@ define_action_server(nb::object module)
     "Get the address of the entity as an integer")
   .def(
     "take_goal_request", &ActionServer::take_goal_request,
-    "Take an action goal request.",
-    nb::sig(
-      "def take_goal_request(self, pymsg_type: type[SendGoalServiceRequest[GoalT]], /)"
-      " -> tuple[rmw_request_id_t, SendGoalServiceRequest[GoalT]] | tuple[None, None]"))
+    "Take an action goal request.")
   .def(
     "send_goal_response", &ActionServer::send_goal_response,
-    "Send an action goal response.",
-    nb::sig(
-      "def send_goal_response(self, header: rmw_request_id_t, "
-      "pyresponse: SendGoalServiceResponse, /) -> None"))
+    "Send an action goal response.")
   .def(
     "send_result_response", &ActionServer::send_result_response,
-    "Send an action result response.",
-    nb::sig(
-      "def send_result_response(self, header: rmw_request_id_t, "
-      "pyresponse: GetResultServiceResponse[ResultT], /) -> None"))
+    "Send an action result response.")
   .def(
     "take_cancel_request", &ActionServer::take_cancel_request,
-    "Take an action cancel request.",
-    nb::sig(
-      "def take_cancel_request(self, pymsg_type: type[CancelGoal_Request], /)"
-      " -> tuple[rmw_request_id_t, CancelGoal_Request] | tuple[None, None]"))
+    "Take an action cancel request.")
   .def(
     "take_result_request", &ActionServer::take_result_request,
-    "Take an action result request.",
-    nb::sig(
-      "def take_result_request(self, pymsg_type: type[GetResultServiceRequest], /)"
-      " -> tuple[rmw_request_id_t, GetResultServiceRequest] | tuple[None, None]"))
+    "Take an action result request.")
   .def(
     "send_cancel_response", &ActionServer::send_cancel_response,
-    "Send an action cancel response.",
-    nb::sig(
-      "def send_cancel_response(self, header: rmw_request_id_t, "
-      "pyresponse: CancelGoal_Response, /) -> None"))
+    "Send an action cancel response.")
   .def(
     "publish_feedback", &ActionServer::publish_feedback,
-    "Publish a feedback message from a given action server.",
-    nb::sig("def publish_feedback(self, pymsg: FeedbackT, /) -> None"))
+    "Publish a feedback message from a given action server.")
   .def(
     "publish_status", &ActionServer::publish_status,
     "Publish a status message from a given action server.")
@@ -452,26 +424,19 @@ define_action_server(nb::object module)
     "Notify goal is done.")
   .def(
     "goal_exists", &ActionServer::goal_exists,
-    "Check is a goal exists in the server.",
-    nb::sig("def goal_exists(self, pygoal_info: GoalInfo, /) -> bool"))
+    "Check is a goal exists in the server.")
   .def(
     "process_cancel_request", &ActionServer::process_cancel_request,
-    "Process a cancel request",
-    nb::sig(
-      "def process_cancel_request(self, pycancel_request: CancelGoal_Request, "
-      "pycancel_response_type: type[CancelGoal_Response], /) -> CancelGoal_Response"))
+    "Process a cancel request")
   .def(
     "expire_goals", &ActionServer::expire_goals,
-    "Expired goals.",
-    nb::sig("def expire_goals(self, max_num_goals: int, /) -> tuple[GoalInfo, ...]"))
+    "Expired goals.")
   .def(
     "get_num_entities", &ActionServer::get_num_entities,
-    "Get the number of wait set entities that make up an action entity.",
-    nb::sig("def get_num_entities(self) -> tuple[int, int, int, int, int]"))
+    "Get the number of wait set entities that make up an action entity.")
   .def(
     "is_ready", &ActionServer::is_ready,
-    "Check if an action entity has any ready wait set entities.",
-    nb::sig("def is_ready(self, wait_set: WaitSet, /) -> tuple[bool, bool, bool, bool]"))
+    "Check if an action entity has any ready wait set entities.")
   .def(
     "add_to_waitset", &ActionServer::add_to_waitset,
     "Add an action entity to a wait set.")

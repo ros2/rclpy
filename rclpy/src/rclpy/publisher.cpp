@@ -159,15 +159,10 @@ Publisher::wait_for_all_acked(rcl_duration_t pytimeout)
 void
 define_publisher(nb::object module)
 {
-  nb::class_<Publisher, Destroyable>(
-    module, "Publisher", nb::is_generic(),
-    nb::sig("class Publisher(Destroyable, typing.Generic[MsgT])"))
+  nb::class_<Publisher, Destroyable>(module, "Publisher")
   .def(
     nb::init<Node &, nb::object, std::string, std::optional<rmw_qos_profile_t>>(),
-    nb::arg(), nb::arg(), nb::arg(), nb::arg().none(),
-    nb::sig(
-      "def __init__(self, node: Node, msg_type: type[MsgT], "
-      "topic: str, pyqos_profile: rmw_qos_profile_t | None, /) -> None"))
+    nb::arg(), nb::arg(), nb::arg(), nb::arg().none())
   .def_prop_ro(
     "pointer", [](const Publisher & publisher) {
       return reinterpret_cast<size_t>(publisher.rcl_ptr());
@@ -184,8 +179,7 @@ define_publisher(nb::object module)
     "Retrieve the topic name from a Publisher.")
   .def(
     "publish", &Publisher::publish,
-    "Publish a message",
-    nb::sig("def publish(self, msg: MsgT, /) -> None"))
+    "Publish a message")
   .def(
     "publish_raw", &Publisher::publish_raw,
     "Publish a serialized message.")

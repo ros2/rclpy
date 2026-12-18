@@ -1,11 +1,7 @@
-"""utilities for introspecting services"""
-
-import enum
+from enum import IntEnum
 
 
-class ServiceIntrospectionState(enum.IntEnum):
-    OFF = 0
-
-    METADATA = 1
-
-    CONTENTS = 2
+class ServiceIntrospectionState(IntEnum):
+    OFF = ...
+    METADATA = ...
+    CONTENTS = ...
