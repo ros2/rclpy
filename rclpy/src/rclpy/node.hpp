@@ -54,7 +54,7 @@ public:
     const char * node_name,
     const char * namespace_,
     Context & context,
-    std::optional<nb::list> pycli_args,
+    std::optional<nb::sequence> pycli_args,
     bool use_global_arguments,
     bool enable_rosout,
     std::optional<rmw_qos_profile_t> rosout_qos_profile);

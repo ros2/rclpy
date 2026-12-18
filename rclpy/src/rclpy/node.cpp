@@ -433,7 +433,7 @@ Node::Node(
   const char * node_name,
   const char * namespace_,
   Context & context,
-  std::optional<nb::list> pycli_args,
+  std::optional<nb::sequence> pycli_args,
   bool use_global_arguments,
   bool enable_rosout,
   std::optional<rmw_qos_profile_t> rosout_qos_profile)
@@ -447,7 +447,7 @@ Node::Node(
   const char ** const_arg_values = nullptr;
   nb::list pyargs;
   if (pycli_args) {
-    pyargs = *pycli_args;
+    pyargs = nb::list(*pycli_args);
     if (!pyargs.empty()) {
       arg_values.resize(pyargs.size());
       for (size_t i = 0; i < pyargs.size(); ++i) {
@@ -550,7 +550,7 @@ define_node(nb::object module)
   nb::class_<Node, Destroyable>(module, "Node")
   .def(
     nb::init<
-      const char *, const char *, Context &, std::optional<nb::list>, bool, bool,
+      const char *, const char *, Context &, std::optional<nb::sequence>, bool, bool,
       std::optional<rmw_qos_profile_t>>(),
     nb::arg(), nb::arg(), nb::arg(), nb::arg().none(), nb::arg(), nb::arg(),
     nb::arg().none())
