@@ -319,7 +319,6 @@ ActionServer::process_cancel_request(
     throw std::runtime_error(error_text);
   }
 
-  py::object return_value = convert_to_py(&cancel_response.msg, pycancel_response_type);
   RCPPUTILS_SCOPE_EXIT(
     {
       ret = rcl_action_cancel_response_fini(&cancel_response);
@@ -332,7 +331,7 @@ ActionServer::process_cancel_request(
         rcl_reset_error();
       }
     });
-  return return_value;
+  return convert_to_py(&cancel_response.msg, pycancel_response_type);
 }
 
 py::tuple

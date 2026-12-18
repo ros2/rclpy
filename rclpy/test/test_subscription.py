@@ -519,3 +519,33 @@ def test_subscription_content_filter_at_create_subscription(test_node: Node) -> 
 
     pub.destroy()
     sub.destroy()
+
+
+def test_subscription_raises_the_error_from_message_conversion(
+        test_node: Node, monkeypatch: pytest.MonkeyPatch) -> None:
+    # When the generated converter fails, it returns NULL with a Python exception set, for
+    # example KeyboardInterrupt from a message constructor at SIGINT. That exception must
+    # come out of spin, not a pybind11 "Unable to convert call argument" RuntimeError.
+    # Every converter assigns each field through its private slot, directly or through
+    # the field setter, so a slot that refuses the assignment makes the conversion fail.
+    class ConversionError(Exception):
+        pass
+
+    def raise_conversion_error(self: BasicTypes, value: object) -> None:
+        raise ConversionError()
+
+    topic_name = 'test_conversion_error_topic'
+    sub = test_node.create_subscription(BasicTypes, topic_name, lambda msg: None, 10)
+    pub = test_node.create_publisher(BasicTypes, topic_name, 10)
+    msg = BasicTypes()  # built before the slot is replaced
+    monkeypatch.setattr(
+        BasicTypes, '_int32_value', property(lambda self: 0, raise_conversion_error))
+
+    with pytest.raises(ConversionError):
+        end_time = time.time() + 5.0
+        while time.time() < end_time:
+            pub.publish(msg)
+            rclpy.spin_once(test_node, timeout_sec=0.2)
+
+    pub.destroy()
+    sub.destroy()
