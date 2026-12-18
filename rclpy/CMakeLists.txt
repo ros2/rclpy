@@ -85,6 +85,9 @@ endfunction()
 
 # Split from main extension and converted to nanobind
 nanobind_add_module(_rclpy_nanobind
+  # Treat the nanobind headers as system headers, so that warnings from within
+  # them (e.g. -Wbool-compare in nb_func.h with GCC 15) are not reported.
+  NB_SUPPRESS_WARNINGS
   src/rclpy/_rclpy_logging.cpp
   src/rclpy/_rclpy_nanobind.cpp
   src/rclpy/action_client.cpp
