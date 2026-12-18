@@ -319,8 +319,6 @@ ActionServer::process_cancel_request(
     throw std::runtime_error(error_text);
   }
 
-  // Registered before the conversion, so that the response is also finalized when the
-  // conversion raises.
   RCPPUTILS_SCOPE_EXIT(
     {
       ret = rcl_action_cancel_response_fini(&cancel_response);
