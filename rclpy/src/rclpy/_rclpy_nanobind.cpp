@@ -60,6 +60,10 @@ namespace nb = nanobind;
 NB_MODULE(_rclpy_nanobind, m) {
   m.doc() = "ROS 2 Python client library.";
 
+  // nanobind reports every object that is still alive when the interpreter exits.  That is
+  // routine for rclpy programs (e.g. when spinning in a daemon thread), so don't print it.
+  nb::set_leak_warnings(false);
+
   rclpy::define_destroyable(m);
 
   nb::enum_<rcl_clock_type_t>(m, "ClockType", nb::is_arithmetic())
