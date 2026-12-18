@@ -162,6 +162,22 @@ predefined_qos_profile_from_name(const char * qos_profile_name)
   throw std::invalid_argument(error_text);
 }
 
+/// Return a copy of a QoS profile in a PyCapsule named "rmw_qos_profile_t".
+/**
+ * This lets other extension modules get at the underlying rmw_qos_profile_t
+ * without depending on the library used to create the rclpy bindings.
+ * The capsule owns the copy.
+ */
+nb::capsule
+convert_to_qos_capsule(const rmw_qos_profile_t & qos_profile)
+{
+  return nb::capsule(
+    new rmw_qos_profile_t(qos_profile), "rmw_qos_profile_t",
+    [](void * ptr) noexcept {
+      delete static_cast<rmw_qos_profile_t *>(ptr);
+    });
+}
+
 }  // namespace
 
 void
@@ -170,6 +186,9 @@ define_rmw_qos_profile(nb::object module)
   nb::class_<rmw_qos_profile_t>(module, "rmw_qos_profile_t")
   .def(nb::new_(&create_qos_profile))
   .def("to_dict", &convert_to_qos_dict)
+  .def(
+    "to_capsule", &convert_to_qos_capsule,
+    "Return a copy of the profile in a PyCapsule named 'rmw_qos_profile_t'.")
   .def_static("predefined", &predefined_qos_profile_from_name);
 }
 

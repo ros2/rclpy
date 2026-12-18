@@ -1148,6 +1148,9 @@ class rmw_qos_profile_t:
 
     def to_dict(self) -> _rmw_qos_profile_dict: ...
 
+    def to_capsule(self) -> object:
+        """Return a copy of the profile in a PyCapsule named 'rmw_qos_profile_t'."""
+
     @staticmethod
     def predefined(qos_profile_name: _PredefinedQosProfileTNames) -> rmw_qos_profile_t: ...
 
