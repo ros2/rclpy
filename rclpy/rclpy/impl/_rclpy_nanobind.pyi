@@ -678,6 +678,10 @@ class Clock(Destroyable):
 
     def __init__(self, clock_type: int) -> None: ...
 
+    @property
+    def pointer(self) -> int:
+        """Get the address of the entity as an integer."""
+
     def get_now(self) -> rcl_time_point_t:
         """Value of the clock."""
 
@@ -1336,6 +1340,8 @@ class EventsExecutor:
     @overload
     def create_task(self, callback: Callable[..., T], *args: Any, **kwargs: Any
                     ) -> Task[T]: ...
+
+    def create_future(self) -> Future[Any]: ...
 
     def shutdown(self, timeout_sec: Optional[float] = None) -> bool: ...
 
