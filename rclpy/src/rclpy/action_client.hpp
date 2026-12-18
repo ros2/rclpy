@@ -244,6 +244,16 @@ public:
   bool
   is_action_server_available();
 
+  /// Wait until the ROS graph seen by this action client's node changes
+  /**
+   * See rclpy::wait_for_graph_change().
+   *
+   * \param[in] timeout_nsec nanoseconds to wait on the steady clock; negative waits forever
+   * \return True if the graph changed, False if the timeout expired first
+   */
+  bool
+  wait_for_graph_change(int64_t timeout_nsec);
+
   /// Check if an action entity has any ready wait set entities.
   /**
    * This must be called after waiting on the wait set.

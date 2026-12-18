@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from typing import List
 from typing import TYPE_CHECKING
@@ -22,6 +23,7 @@ import uuid
 
 import rclpy
 from rclpy.action import ActionClient
+from rclpy.action import ActionServer
 from rclpy.callback_groups import ReentrantCallbackGroup
 import rclpy.context
 from rclpy.executors import MultiThreadedExecutor, SingleThreadedExecutor
@@ -183,6 +185,35 @@ class TestActionClient(unittest.TestCase):
             self.assertLess(0.0, end - start + TIME_FUDGE)
         finally:
             ac.destroy()
+
+    def test_wait_for_server_wakes_on_graph_change(self) -> None:
+        ac = ActionClient(self.node, Fibonacci, 'fibonacci_graph_change')
+        server_node = rclpy.create_node(
+            'TestActionClientServer', context=self.context, start_parameter_services=False)
+        results: List[bool] = []
+        waiter = threading.Thread(
+            target=lambda: results.append(ac.wait_for_server(timeout_sec=10.0)))
+        start = time.monotonic()
+        waiter.start()
+        try:
+            # Let the waiter block in its graph wait before the server appears.
+            time.sleep(0.05)
+            server = ActionServer(
+                server_node, Fibonacci, 'fibonacci_graph_change',
+                lambda goal_handle: Fibonacci.Result())
+            try:
+                waiter.join()
+                end = time.monotonic()
+                self.assertEqual([True], results)
+                # Polling every 0.25 s instead of waking on the graph event would return no sooner
+                # than 0.25 s after the wait starts.
+                self.assertLess(end - start, 0.25)
+            finally:
+                server.destroy()
+        finally:
+            waiter.join()
+            ac.destroy()
+            server_node.destroy_node()
 
     def test_send_goal_async(self) -> None:
         ac = ActionClient(self.node, Fibonacci, 'fibonacci')

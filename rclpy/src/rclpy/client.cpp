@@ -123,6 +123,12 @@ Client::service_server_is_available()
   return is_ready;
 }
 
+bool
+Client::wait_for_graph_change(int64_t timeout_nsec)
+{
+  return rclpy::wait_for_graph_change(node_, timeout_nsec);
+}
+
 py::tuple
 Client::take_response(py::object pyresponse_type)
 {
@@ -243,6 +249,9 @@ define_client(py::object module)
   .def(
     "service_server_is_available", &Client::service_server_is_available,
     "Return true if the service server is available")
+  .def(
+    "wait_for_graph_change", &Client::wait_for_graph_change,
+    "Wait until the client's node sees the ROS graph change; false on timeout.")
   .def(
     "take_response", &Client::take_response,
     "Take a received response from an earlier request")
