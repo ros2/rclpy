@@ -210,6 +210,21 @@ class TestParameter(unittest.TestCase):
                 assert False, f'failed to get param_value, reason: {e}'
             self.assertEqual(p, expected_value)
 
+    def test_get_parameter_value_non_string_yaml(self) -> None:
+        """Keep original text when YAML parses to a non-scalar string fallback."""
+        test_cases = [
+            ('a: b', 'a: b'),
+            ('{x: 1}', '{x: 1}'),
+            ('2026-12-19', '2026-12-19'),
+            ('null', 'null'),
+            ("'a: b'", 'a: b'),
+        ]
+        for input_value, expected_string in test_cases:
+            expected = ParameterValue(
+                type=int(ParameterType.PARAMETER_STRING),
+                string_value=expected_string)
+            self.assertEqual(get_parameter_value(input_value), expected)
+
     def test_parameter_value_to_python(self) -> None:
         """Test the parameter_value_to_python conversion function."""
         test_cases = [
