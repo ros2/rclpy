@@ -52,7 +52,7 @@ from type_description_interfaces.srv import GetTypeDescription
 
 T = TypeVar('T')
 
-# All things are defined in same order as defined in _rclpy_pybind11.cpp
+# All things are defined in same order as defined in _rclpy_nanobind.cpp
 
 
 class Destroyable:
@@ -678,6 +678,10 @@ class Clock(Destroyable):
 
     def __init__(self, clock_type: int) -> None: ...
 
+    @property
+    def pointer(self) -> int:
+        """Get the address of the entity as an integer."""
+
     def get_now(self) -> rcl_time_point_t:
         """Value of the clock."""
 
@@ -1144,6 +1148,9 @@ class rmw_qos_profile_t:
 
     def to_dict(self) -> _rmw_qos_profile_dict: ...
 
+    def to_capsule(self) -> object:
+        """Return a copy of the profile in a PyCapsule named 'rmw_qos_profile_t'."""
+
     @staticmethod
     def predefined(qos_profile_name: _PredefinedQosProfileTNames) -> rmw_qos_profile_t: ...
 
@@ -1336,6 +1343,8 @@ class EventsExecutor:
     @overload
     def create_task(self, callback: Callable[..., T], *args: Any, **kwargs: Any
                     ) -> Task[T]: ...
+
+    def create_future(self) -> Future[Any]: ...
 
     def shutdown(self, timeout_sec: Optional[float] = None) -> bool: ...
 
