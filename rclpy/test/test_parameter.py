@@ -474,6 +474,90 @@ class TestParameter(unittest.TestCase):
                 os.unlink(f.name)
         self.assertRaises(FileNotFoundError, parameter_dict_from_yaml_file, 'unknown_file')
 
+    def test_parameter_dict_from_yaml_file_anchors_and_aliases(self) -> None:
+        yaml_string = """
+            /node:
+                ros__parameters:
+                    name: &name front
+                    spec: *name
+                    ports: &ports [1, 2]
+                    backup_ports: *ports
+                    driver: &driver
+                        dt: 0.01
+                        gain: 2.0
+                    backup_driver: *driver
+            /other:
+                ros__parameters:
+                    driver: *driver
+                    name: *name
+            """
+        with NamedTemporaryFile(mode='w', delete=False, suffix='.yaml') as f:
+            f.write(yaml_string)
+            f.flush()
+        try:
+            result = parameter_dict_from_yaml_file(f.name, target_nodes=['/node'])
+            for name in ('ports', 'backup_ports'):
+                assert list(result.pop(name).value.integer_array_value) == [1, 2]
+            values = {
+                name: parameter_value_to_python(msg.value) for name, msg in result.items()}
+            assert values == {
+                'name': 'front',
+                'spec': 'front',
+                'driver.dt': 0.01,
+                'driver.gain': 2.0,
+                'backup_driver.dt': 0.01,
+                'backup_driver.gain': 2.0,
+            }
+
+            # An anchor of a node is visible from the nodes that come after it.
+            result = parameter_dict_from_yaml_file(f.name, target_nodes=['/other'])
+            values = {
+                name: parameter_value_to_python(msg.value) for name, msg in result.items()}
+            assert values == {'driver.dt': 0.01, 'driver.gain': 2.0, 'name': 'front'}
+        finally:
+            os.unlink(f.name)
+
+    def test_parameter_dict_from_yaml_file_merge_keys(self) -> None:
+        yaml_string = """
+            /node:
+                ros__parameters: &node
+                    id: 1
+                    driver: &driver
+                        dt: 0.01
+                        gain: 2.0
+            /first:
+                ros__parameters:
+                    <<: *node
+                    id: 2
+                    driver:
+                        <<: *driver
+                        gain: 4.0
+            /last:
+                ros__parameters:
+                    id: 3
+                    driver:
+                        gain: 8.0
+                    <<: *node
+                    "<<": not a merge key
+            """
+        with NamedTemporaryFile(mode='w', delete=False, suffix='.yaml') as f:
+            f.write(yaml_string)
+            f.flush()
+        try:
+            result = parameter_dict_from_yaml_file(f.name, target_nodes=['/first'])
+            values = {
+                name: parameter_value_to_python(msg.value) for name, msg in result.items()}
+            assert values == {'id': 2, 'driver.dt': 0.01, 'driver.gain': 4.0}
+
+            # The parameters of the node override the merged ones wherever the merge key is,
+            # and a parameter namespace is replaced as a whole.
+            result = parameter_dict_from_yaml_file(f.name, target_nodes=['/last'])
+            values = {
+                name: parameter_value_to_python(msg.value) for name, msg in result.items()}
+            assert values == {'id': 3, 'driver.gain': 8.0, '<<': 'not a merge key'}
+        finally:
+            os.unlink(f.name)
+
 
 if __name__ == '__main__':
     unittest.main()
