@@ -190,6 +190,9 @@ class Client(Destroyable, Generic[SrvRequestT, SrvResponseT]):
     def service_server_is_available(self) -> bool:
         """Return true if the service server is available."""
 
+    def wait_for_graph_change(self, timeout_nsec: int) -> bool:
+        """Wait until the client's node sees the ROS graph change; false on timeout."""
+
     def take_response(
         self, pyresponse_type: type[SrvResponseT]
     ) -> tuple[rmw_service_info_t, SrvResponseT] | tuple[None, None]:
@@ -401,6 +404,9 @@ class ActionClient(Generic[GoalT, ResultT, FeedbackT, ImplT], Destroyable):
 
     def is_action_server_available(self) -> bool:
         """Check if an action server is available for the given action client."""
+
+    def wait_for_graph_change(self, timeout_nsec: int) -> bool:
+        """Wait until the action client's node sees the ROS graph change; false on timeout."""
 
     def add_to_waitset(self, wait_set: WaitSet) -> None:
         """Add an action entity to a wait set."""

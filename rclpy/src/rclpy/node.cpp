@@ -20,6 +20,7 @@
 #include <rcl/logging.h>
 #include <rcl/logging_rosout.h>
 #include <rcl/types.h>
+#include <rcl/wait.h>
 #include <rcl_interfaces/msg/parameter_type.h>
 #include <rcl_yaml_param_parser/parser.h>
 #include <rcutils/format_string.h>
@@ -539,6 +540,52 @@ Node::Node(
       throw RCLError("failed to initialize rosout publisher");
     }
   }
+}
+
+bool
+wait_for_graph_change(const Node & node, int64_t timeout_nsec)
+{
+  rcl_node_t * rcl_node = node.rcl_ptr();
+  const rcl_guard_condition_t * graph_guard_condition =
+    rcl_node_get_graph_guard_condition(rcl_node);
+  if (nullptr == graph_guard_condition) {
+    throw RCLError("failed to get graph guard condition");
+  }
+
+  rcl_wait_set_t wait_set = rcl_get_zero_initialized_wait_set();
+  rcl_ret_t ret = rcl_wait_set_init(
+    &wait_set, 0, 1, 0, 0, 0, 0, rcl_node->context, rcl_get_default_allocator());
+  if (RCL_RET_OK != ret) {
+    throw RCLError("failed to initialize wait set");
+  }
+  RCPPUTILS_SCOPE_EXIT(
+    {
+      if (RCL_RET_OK != rcl_wait_set_fini(&wait_set)) {
+        RCUTILS_SAFE_FWRITE_TO_STDERR(
+          "[rclpy|" RCUTILS_STRINGIFY(__FILE__) ":" RCUTILS_STRINGIFY(__LINE__) "]: "
+          "failed to fini graph wait set: ");
+        RCUTILS_SAFE_FWRITE_TO_STDERR(rcl_get_error_string().str);
+        RCUTILS_SAFE_FWRITE_TO_STDERR("\n");
+        rcl_reset_error();
+      }
+    });
+
+  ret = rcl_wait_set_add_guard_condition(&wait_set, graph_guard_condition, nullptr);
+  if (RCL_RET_OK != ret) {
+    throw RCLError("failed to add graph guard condition to wait set");
+  }
+
+  {
+    py::gil_scoped_release gil_release;
+    ret = rcl_wait(&wait_set, timeout_nsec);
+  }
+  if (RCL_RET_TIMEOUT == ret) {
+    return false;
+  }
+  if (RCL_RET_OK != ret) {
+    throw RCLError("failed to wait for graph change");
+  }
+  return true;
 }
 
 void
