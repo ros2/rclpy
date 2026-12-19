@@ -29,7 +29,7 @@ find_package(rosidl_runtime_c REQUIRED)
 # /usr/bin/python3.10, /usr/bin/python3.11, and /usr/bin/python3, it will find
 # /usr/bin/python3.11, even if /usr/bin/python3 points to /usr/bin/python3.10.
 # The behavior we want is to prefer the "system" installed version unless the
-# user specifically tells us otherwise through the Python_EXECUTABLE hint.
+# user specifically tells us otherwise through the Python3_EXECUTABLE hint.
 # Setting CMP0094 to NEW means that the search will stop after the first
 # python version is found.  Setting Python_FIND_UNVERSIONED_NAMES means that
 # the search will prefer /usr/bin/python3 over /usr/bin/python3.11.  And that
@@ -38,8 +38,16 @@ find_package(rosidl_runtime_c REQUIRED)
 cmake_policy(SET CMP0094 NEW)
 set(Python_FIND_UNVERSIONED_NAMES FIRST)
 
+# nanobind needs find_package(Python), which does not look at the Python3_EXECUTABLE
+# hint that the rest of ROS 2 uses (and that ament_cmake has already resolved).
+# Forward it, so that the extension is built for the same interpreter that
+# ament_cmake uses.
+if(NOT DEFINED Python_EXECUTABLE AND DEFINED Python3_EXECUTABLE)
+  set(Python_EXECUTABLE "${Python3_EXECUTABLE}")
+endif()
+
 # Find python before nanobind
-find_package(Python 3.8 REQUIRED COMPONENTS Interpreter Development.Module)
+find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
 # Try standard system path lookup first (Ubuntu / Debian / system install)
 find_package(nanobind CONFIG QUIET)
 # If not found in standard system path, fallback to querying Python.
@@ -191,7 +199,7 @@ if(BUILD_TESTING)
 
   # The allocator gtest embeds the interpreter, so it needs the full Python
   # library rather than the Development.Module component used for the extension.
-  find_package(Python 3.8 REQUIRED COMPONENTS Development.Embed)
+  find_package(Python REQUIRED COMPONENTS Development.Embed)
 
   ament_add_gtest(test_python_allocator
     test/test_python_allocator.cpp)
