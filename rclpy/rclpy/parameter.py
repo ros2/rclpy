@@ -562,6 +562,19 @@ def _unpack_parameter_dict(namespace: str,
         else:
             parameter = ParameterMsg()
             parameter.name = full_param_name
-            parameter.value = get_parameter_value(str(param_value))
+            if isinstance(param_value, float):
+                parameter.value = ParameterValue(
+                    type=ParameterType.PARAMETER_DOUBLE,
+                    double_value=param_value)
+            elif (
+                isinstance(param_value, list)
+                and param_value
+                and all(isinstance(v, float) for v in param_value)
+            ):
+                parameter.value = ParameterValue(
+                    type=ParameterType.PARAMETER_DOUBLE_ARRAY,
+                    double_array_value=param_value)
+            else:
+                parameter.value = get_parameter_value(str(param_value))
             parameters[full_param_name] = parameter
     return parameters
