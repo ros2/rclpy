@@ -148,9 +148,9 @@ class TestExecutor(unittest.TestCase):
                     next(cb_generator)
 
     def test_spin_once_after_context_shutdown_between_calls(self) -> None:
-        executor_types: list[ExcutorTypeLike] = [SingleThreadedExecutor,
-                                                 MultiThreadedExecutor,
-                                                 EventsExecutor]
+        executor_types: list[ExecutorTypeLike] = [SingleThreadedExecutor,
+                                                  MultiThreadedExecutor,
+                                                  EventsExecutor]
         for cls in executor_types:
             for timeout_sec in [None, 0.0, 0.05]:
                 with self.subTest(cls=cls, timeout_sec=timeout_sec):
