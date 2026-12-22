@@ -18,12 +18,7 @@ import unittest
 
 import action_msgs.msg
 import rclpy.action
-<<<<<<< HEAD
-=======
-from rclpy.action.client import ClientGoalHandle
-from rclpy.action.server import ServerGoalHandle
 import rclpy.clock
->>>>>>> 202852b (Only post one dispatch per ready timer in the EventsExecutor (#1800))
 import rclpy.clock_type
 import rclpy.duration
 import rclpy.event_handler
@@ -723,29 +718,31 @@ class TestEventsExecutor(unittest.TestCase):
         start = rclpy.time.Time(seconds=1, clock_type=rclpy.clock_type.ClockType.ROS_TIME)
         clock.set_ros_time_override(start)
 
-        infos: list[rclpy.timer.TimerInfo] = []
+        count = 0
 
-        def handler(info: rclpy.timer.TimerInfo) -> None:
-            infos.append(info)
+        def handler() -> None:
+            nonlocal count
+            count += 1
 
-        node.create_timer(0.1, handler, clock=clock)
+        timer = node.create_timer(0.1, handler, clock=clock)
         self._spin_for(0.0)
-        self.assertEqual(len(infos), 0)
+        self.assertEqual(count, 0)
 
         # Step the clock past the timer's expiration 50 times without letting the executor run.
         for millisec in range(100, 150):
             clock.set_ros_time_override(
                 start + rclpy.duration.Duration(nanoseconds=millisec * 1000000))
         self._spin_for(0.0)
-        self.assertEqual(len(infos), 1)
-        self.assertEqual(infos[0].expected_call_time.nanoseconds, 1100000000)
+        self.assertEqual(count, 1)
+        # The clock is at 149 ms, and the next call must still be scheduled for 200 ms.
+        self.assertEqual(timer.time_until_next_call(), 51 * 1000000)
 
         # The next period should tick exactly once more, right on time.
         clock.set_ros_time_override(
             start + rclpy.duration.Duration(nanoseconds=200 * 1000000))
         self._spin_for(0.0)
-        self.assertEqual(len(infos), 2)
-        self.assertEqual(infos[1].expected_call_time, infos[1].actual_call_time)
+        self.assertEqual(count, 2)
+        self.assertEqual(timer.time_until_next_call(), 100 * 1000000)
 
     def test_action(self) -> None:
         clock_node = ClockPublisherNode()
