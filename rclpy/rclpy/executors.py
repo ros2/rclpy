@@ -1234,11 +1234,14 @@ class MultiThreadedExecutor(Executor):
         timeout_sec: Optional[Union[float, TimeoutObject]] = None,
         wait_condition: Callable[[], bool] = lambda: False
     ) -> None:
+        context_was_ok = self._context.ok()
         try:
             handler, entity, node = self.wait_for_ready_callbacks(
                 timeout_sec, None, wait_condition)
         except ExternalShutdownException:
-            pass
+            # Returning would make a caller that loops on spin_once busy-spin
+            if not context_was_ok:
+                raise
         except ShutdownException:
             pass
         except TimeoutException:
