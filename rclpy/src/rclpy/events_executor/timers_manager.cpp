@@ -214,8 +214,12 @@ private:
       auto this_next_time_ns = GetNextCallTimeNanoseconds(timer_cb_pair.first);
       if (this_next_time_ns) {
         if (*this_next_time_ns <= rcl_now) {
-          ready_timers_.insert(timer_cb_pair.first);
-          events_queue_->Enqueue(CallIfAlive(&ClockManager::DispatchTimer, timer_cb_pair.first));
+          // We may get here many times before a dispatch posted earlier gets to run (e.g. a burst
+          // of ROS time updates while the executor is busy).  Only post one dispatch per timer;
+          // otherwise every extra one would call the timer again before it is due.
+          if (ready_timers_.insert(timer_cb_pair.first).second) {
+            events_queue_->Enqueue(CallIfAlive(&ClockManager::DispatchTimer, timer_cb_pair.first));
+          }
         } else if (!next_ready_time_ns || (*this_next_time_ns < *next_ready_time_ns)) {
           next_ready_time_ns = this_next_time_ns;
         }
