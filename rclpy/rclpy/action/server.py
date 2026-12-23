@@ -494,7 +494,8 @@ class ActionServer(Generic[GoalT, ResultT, FeedbackT, ImplT],
                 cancel_request, self._action_type.Impl.CancelGoalService.Response)
 
         # Iterate over a copy, since goals are removed from the response in the loop
-        for goal_info in list(cancel_response.goals_canceling):
+        goals_to_cancel = list(cancel_response.goals_canceling)
+        for goal_info in goals_to_cancel:
             goal_uuid = bytes(goal_info.goal_id.uuid)
             if goal_uuid not in self._goal_handles:
                 # Possibly the user doesn't care to track the goal handle
@@ -518,6 +519,11 @@ class ActionServer(Generic[GoalT, ResultT, FeedbackT, ImplT],
             else:
                 # Remove from response
                 cancel_response.goals_canceling.remove(goal_info)
+
+        # If none of the goals selected for cancellation ended up canceling,
+        # then the request as a whole is rejected
+        if goals_to_cancel and not cancel_response.goals_canceling:
+            cancel_response.return_code = CancelGoal.Response.ERROR_REJECTED
 
         try:
             # If the client goes away anytime before this, sending the goal response may fail.
