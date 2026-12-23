@@ -60,6 +60,8 @@ class BasePublisher(Generic[MsgT]):
         """
         Send a message to the topic for the publisher.
 
+        If the context has been shut down, for example by a signal, the message is dropped.
+
         :param msg: The ROS message to publish.
         :raises: TypeError if the type of the passed message isn't an instance
           of the provided type when the publisher was constructed.

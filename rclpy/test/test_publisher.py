@@ -22,6 +22,7 @@ import rclpy
 from rclpy.duration import Duration
 
 import rclpy.node
+from rclpy.serialization import serialize_message
 from test_msgs.msg import BasicTypes
 
 TEST_NODE_NAMESPACE = 'test_node_ns'
@@ -157,6 +158,23 @@ def test_publisher_context_manager() -> None:
 
     finally:
         rclpy.shutdown()
+
+
+def test_publish_after_context_shutdown_drops_the_message() -> None:
+    context = rclpy.context.Context()
+    rclpy.init(context=context)
+    node = rclpy.create_node('pub_node', context=context)
+    try:
+        pub = node.create_publisher(BasicTypes, 'chatter', 1)
+        # Shut down only the rcl context, as the SIGINT and SIGTERM handler does.
+        # The node and the publisher stay valid.
+        assert context.handle is not None
+        context.handle.shutdown()
+        pub.publish(BasicTypes())
+        pub.publish(serialize_message(BasicTypes()))
+    finally:
+        node.destroy_node()
+        context.try_shutdown()
 
 
 if __name__ == '__main__':

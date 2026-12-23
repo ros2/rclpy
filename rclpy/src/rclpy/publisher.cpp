@@ -123,6 +123,12 @@ Publisher::publish(py::object pymsg)
   }
 
   rcl_ret_t ret = rcl_publish(rcl_publisher_.get(), raw_ros_message.get(), NULL);
+  if (RCL_RET_PUBLISHER_INVALID == ret && !node_.context_ok()) {
+    // The context was shut down, for example by rclpy's signal handler while a callback was
+    // running. Drop the message, as rclcpp does.
+    rcl_reset_error();
+    return;
+  }
   if (RCL_RET_OK != ret) {
     throw RCLError("Failed to publish");
   }
@@ -137,6 +143,11 @@ Publisher::publish_raw(std::string msg)
   serialized_msg.buffer = reinterpret_cast<uint8_t *>(const_cast<char *>(msg.c_str()));
 
   rcl_ret_t ret = rcl_publish_serialized_message(rcl_publisher_.get(), &serialized_msg, NULL);
+  if (RCL_RET_PUBLISHER_INVALID == ret && !node_.context_ok()) {
+    // Drop the message, as publish does: Python uses one method for both.
+    rcl_reset_error();
+    return;
+  }
   if (RCL_RET_OK != ret) {
     throw RCLError("Failed to publish");
   }

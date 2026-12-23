@@ -191,6 +191,13 @@ public:
     return rcl_node_.get();
   }
 
+  /// Check if the node's context is valid, that is, initialized and not shut down
+  bool
+  context_ok()
+  {
+    return context_.ok();
+  }
+
   /// Force an early destruction of this object
   void
   destroy() override;
