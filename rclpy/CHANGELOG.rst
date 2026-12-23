@@ -2,8 +2,8 @@
 Changelog for package rclpy
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+11.1.1 (2026-12-23)
+-------------------
 * Don't empty the GetParameters reply for one uninitialized parameter (`#1807 <https://github.com/ros2/rclpy/issues/1807>`_)
 * Contributors: Michael Carroll
 
