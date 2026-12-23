@@ -30,6 +30,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.context import Context
 from rclpy.executors import _WorkTracker
 from rclpy.executors import Executor
+from rclpy.executors import ExternalShutdownException
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.executors import ShutdownException
 from rclpy.executors import SingleThreadedExecutor
@@ -145,6 +146,43 @@ class TestExecutor(unittest.TestCase):
                 executor.shutdown()
                 with self.assertRaises(ShutdownException):
                     next(cb_generator)
+
+    def test_spin_once_after_context_shutdown_between_calls(self) -> None:
+        executor_types: list[ExecutorTypeLike] = [SingleThreadedExecutor,
+                                                  MultiThreadedExecutor,
+                                                  EventsExecutor]
+        for cls in executor_types:
+            for timeout_sec in [None, 0.0, 0.05]:
+                with self.subTest(cls=cls, timeout_sec=timeout_sec):
+                    context = rclpy.context.Context()
+                    rclpy.init(context=context)
+                    node = rclpy.create_node('spin_once_after_shutdown', context=context)
+                    node.create_timer(0.01, lambda: None)
+                    executor = cls(context=context)
+                    try:
+                        executor.add_node(node)
+                        executor.spin_once(timeout_sec=0.05)
+                        rclpy.shutdown(context=context)
+                        with self.assertRaises(ExternalShutdownException):
+                            executor.spin_once(timeout_sec=timeout_sec)
+                    finally:
+                        executor.shutdown()
+                        node.destroy_node()
+                        context.destroy()
+
+    def test_multi_threaded_spin_once_returns_on_context_shutdown_during_wait(self) -> None:
+        context = rclpy.context.Context()
+        rclpy.init(context=context)
+        executor = MultiThreadedExecutor(context=context)
+        shutdown_timer = threading.Timer(0.2, rclpy.shutdown, kwargs={'context': context})
+        try:
+            shutdown_timer.start()
+            executor.spin_once(timeout_sec=10.0)
+            self.assertFalse(context.ok())
+        finally:
+            shutdown_timer.join()
+            executor.shutdown()
+            context.destroy()
 
     def test_remove_node(self) -> None:
         self.assertIsNotNone(self.node.handle)
