@@ -21,6 +21,7 @@ from rclpy.duration import Duration
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.publisher import Publisher
+from rclpy.qos import qos_profile_sensor_data
 from rclpy.qos import QoSDurabilityPolicy
 from rclpy.qos import QoSHistoryPolicy
 from rclpy.qos import QoSLivelinessPolicy
@@ -32,6 +33,7 @@ from rclpy.qos_overriding_options import _get_qos_policy_parameter
 from rclpy.qos_overriding_options import InvalidQosOverridesError
 from rclpy.qos_overriding_options import QosCallbackResult
 from rclpy.qos_overriding_options import QoSOverridingOptions
+from test_msgs.msg import Empty
 
 
 @pytest.fixture(autouse=True)
@@ -174,3 +176,42 @@ def test_declare_qos_parameters_with_id() -> None:
     ):
         assert actual[0] == expected[0]  # same param name
         assert actual[1].value == expected[1]  # same param value
+
+
+def test_qos_overrides_do_not_modify_the_given_profile() -> None:
+    node = Node(
+        'my_node',
+        parameter_overrides=[
+            Parameter('qos_overrides./chatter.publisher.depth', value=1000),
+            Parameter('qos_overrides./chatter.publisher.reliability', value='reliable'),
+            Parameter('qos_overrides./chatter.subscription.depth', value=1000),
+            Parameter('qos_overrides./chatter.subscription.reliability', value='reliable'),
+        ]
+    )
+    original = QoSProfile(
+        depth=qos_profile_sensor_data.depth,
+        reliability=qos_profile_sensor_data.reliability,
+        history=qos_profile_sensor_data.history,
+        durability=qos_profile_sensor_data.durability,
+    )
+    assert qos_profile_sensor_data == original
+
+    publisher = node.create_publisher(
+        Empty, 'chatter', qos_profile_sensor_data,
+        qos_overriding_options=QoSOverridingOptions.with_default_policies())
+    subscription = node.create_subscription(
+        Empty, 'chatter', lambda msg: None, qos_profile_sensor_data,
+        qos_overriding_options=QoSOverridingOptions.with_default_policies())
+
+    # The entities get the overridden QoS ...
+    for entity in (publisher, subscription):
+        assert entity.qos_profile.depth == 1000
+        assert entity.qos_profile.reliability == QoSReliabilityPolicy.RELIABLE
+    # ... but the profile passed by the caller (here a shared preset) is unchanged.
+    assert qos_profile_sensor_data == original
+
+    # Another entity created with the same preset and no overrides uses the preset values.
+    other = node.create_publisher(Empty, 'other', qos_profile_sensor_data)
+    assert other.qos_profile.depth == original.depth
+    assert other.qos_profile.reliability == original.reliability
+    node.destroy_node()
