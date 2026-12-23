@@ -2,8 +2,8 @@
 Changelog for package rclpy
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+10.0.13 (2026-12-23)
+--------------------
 * Only post one dispatch per ready timer in the EventsExecutor (`#1800 <https://github.com/ros2/rclpy/issues/1800>`_) (`#1828 <https://github.com/ros2/rclpy/issues/1828>`_)
   When ROS time is updated several times before a ready timer's dispatch
   gets to run (for example a burst of /clock messages while the executor
