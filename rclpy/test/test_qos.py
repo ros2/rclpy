@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import ctypes
 import unittest
 import warnings
 
@@ -35,6 +36,33 @@ class TestQosProfile(unittest.TestCase):
         c_qos_profile = qos_profile.get_c_qos_profile()
         converted_profile = QoSProfile(**c_qos_profile.to_dict())
         self.assertEqual(qos_profile, converted_profile)
+
+    def test_c_qos_profile_capsule(self) -> None:
+        qos = QoSProfile(history=QoSHistoryPolicy.KEEP_LAST, depth=42)
+        capsule = qos.get_c_qos_profile().to_capsule()
+
+        get_name = ctypes.pythonapi.PyCapsule_GetName
+        get_name.restype = ctypes.c_char_p
+        get_name.argtypes = [ctypes.py_object]
+        assert get_name(capsule) == b'rmw_qos_profile_t'
+
+        get_pointer = ctypes.pythonapi.PyCapsule_GetPointer
+        get_pointer.restype = ctypes.c_void_p
+        get_pointer.argtypes = [ctypes.py_object, ctypes.c_char_p]
+        pointer = get_pointer(capsule, b'rmw_qos_profile_t')
+        assert pointer
+
+        # rmw_qos_profile_t starts with the history policy, followed by the depth.
+        class QoSPrefix(ctypes.Structure):
+            _fields_ = [('history', ctypes.c_int), ('depth', ctypes.c_size_t)]
+
+        prefix = QoSPrefix.from_address(pointer)
+        assert prefix.history == QoSHistoryPolicy.KEEP_LAST
+        assert prefix.depth == 42
+
+        # Every capsule owns its own copy of the profile.
+        other = qos.get_c_qos_profile().to_capsule()
+        assert get_pointer(other, b'rmw_qos_profile_t') != pointer
 
     def test_depth_only_constructor(self) -> None:
         qos = QoSProfile(depth=1)
