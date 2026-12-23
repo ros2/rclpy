@@ -26,6 +26,7 @@
 #include <rmw/types.h>
 
 #include <cassert>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <string>
@@ -39,6 +40,17 @@
 namespace rclpy
 {
 
+py::str
+decode_graph_string(const char * value)
+{
+  // Same error handler that rosidl_generator_py uses when it decodes string fields.
+  PyObject * decoded = PyUnicode_DecodeUTF8(value, std::strlen(value), "replace");
+  if (nullptr == decoded) {
+    throw py::error_already_set();
+  }
+  return py::reinterpret_steal<py::str>(decoded);
+}
+
 py::list
 convert_to_py_names_and_types(const rcl_names_and_types_t * names_and_types)
 {
@@ -48,12 +60,37 @@ convert_to_py_names_and_types(const rcl_names_and_types_t * names_and_types)
   for (size_t i = 0u; i < names_and_types->names.size; ++i) {
     py::list py_types(names_and_types->types[i].size);
     for (size_t j = 0u; j < names_and_types->types[i].size; ++j) {
-      py_types[j] = py::str(names_and_types->types[i].data[j]);
+      py_types[j] = decode_graph_string(names_and_types->types[i].data[j]);
     }
     py_names_and_types[i] = py::make_tuple(
-      py::str(names_and_types->names.data[i]), py_types);
+      decode_graph_string(names_and_types->names.data[i]), py_types);
   }
   return py_names_and_types;
+}
+
+py::list
+convert_to_py_node_names_and_namespaces(
+  const rcutils_string_array_t * node_names,
+  const rcutils_string_array_t * node_namespaces,
+  const rcutils_string_array_t * enclaves)
+{
+  assert(node_names);
+  assert(node_namespaces);
+
+  py::list py_node_names_and_namespaces(node_names->size);
+  for (size_t i = 0u; i < node_names->size; ++i) {
+    if (enclaves) {
+      py_node_names_and_namespaces[i] = py::make_tuple(
+        decode_graph_string(node_names->data[i]),
+        decode_graph_string(node_namespaces->data[i]),
+        decode_graph_string(enclaves->data[i]));
+    } else {
+      py_node_names_and_namespaces[i] = py::make_tuple(
+        decode_graph_string(node_names->data[i]),
+        decode_graph_string(node_namespaces->data[i]));
+    }
+  }
+  return py_node_names_and_namespaces;
 }
 
 void *
@@ -303,9 +340,10 @@ _convert_to_py_topic_endpoint_info(const rmw_topic_endpoint_info_t * topic_endpo
   py::dict py_endpoint_info_dict;
   // Populate keyword arguments
   // A success returns 0, and a failure returns -1
-  py_endpoint_info_dict["node_name"] = py::str(topic_endpoint_info->node_name);
-  py_endpoint_info_dict["node_namespace"] = py::str(topic_endpoint_info->node_namespace);
-  py_endpoint_info_dict["topic_type"] = py::str(topic_endpoint_info->topic_type);
+  py_endpoint_info_dict["node_name"] = decode_graph_string(topic_endpoint_info->node_name);
+  py_endpoint_info_dict["node_namespace"] =
+    decode_graph_string(topic_endpoint_info->node_namespace);
+  py_endpoint_info_dict["topic_type"] = decode_graph_string(topic_endpoint_info->topic_type);
   py_endpoint_info_dict["topic_type_hash"] =
     convert_to_type_hash_dict(&topic_endpoint_info->topic_type_hash);
   py_endpoint_info_dict["endpoint_type"] =
@@ -349,9 +387,10 @@ _convert_to_py_service_endpoint_info(const rmw_service_endpoint_info_t * service
   py::dict py_endpoint_info_dict;
   // Populate keyword arguments
   // A success returns 0, and a failure returns -1
-  py_endpoint_info_dict["node_name"] = py::str(service_endpoint_info->node_name);
-  py_endpoint_info_dict["node_namespace"] = py::str(service_endpoint_info->node_namespace);
-  py_endpoint_info_dict["service_type"] = py::str(service_endpoint_info->service_type);
+  py_endpoint_info_dict["node_name"] = decode_graph_string(service_endpoint_info->node_name);
+  py_endpoint_info_dict["node_namespace"] =
+    decode_graph_string(service_endpoint_info->node_namespace);
+  py_endpoint_info_dict["service_type"] = decode_graph_string(service_endpoint_info->service_type);
   py_endpoint_info_dict["service_type_hash"] =
     convert_to_type_hash_dict(&service_endpoint_info->service_type_hash);
   py_endpoint_info_dict["qos_profiles"] = py::list();

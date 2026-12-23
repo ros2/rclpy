@@ -20,6 +20,7 @@
 #include <rcl/arguments.h>
 #include <rcl/graph.h>  // rcl_names_and_types_t
 #include <rcl_action/graph.h>  // rcl_action_endpoint_info_array_t
+#include <rcutils/types/string_array.h>
 #include <rmw/topic_endpoint_info.h>
 #include <rmw/types.h>
 
@@ -42,6 +43,32 @@ typedef void destroy_ros_message_function (void *);
  */
 py::list
 convert_to_py_names_and_types(const rcl_names_and_types_t * topic_names_and_types);
+
+/// Decode a string from the graph as UTF-8, replacing invalid bytes with U+FFFD.
+/**
+ * Names, namespaces, types and enclaves in the graph can come from any participant on the
+ * DDS domain, so they are not guaranteed to be valid UTF-8.
+ * Decoding them strictly would make the whole graph query raise because of one bad entry.
+ *
+ * \param[in] value Null terminated string to decode.
+ * \return Python string.
+ */
+py::str
+decode_graph_string(const char * value);
+
+/// Convert C arrays of node names, namespaces and optionally enclaves into a Python list.
+/**
+ * \param[in] node_names The node names.
+ * \param[in] node_namespaces The node namespaces, same size as node_names.
+ * \param[in] enclaves The node enclaves, same size as node_names, or nullptr to leave them out.
+ * \return List of (name, namespace) tuples, or (name, namespace, enclave) tuples
+ *   if enclaves is not nullptr.
+ */
+py::list
+convert_to_py_node_names_and_namespaces(
+  const rcutils_string_array_t * node_names,
+  const rcutils_string_array_t * node_namespaces,
+  const rcutils_string_array_t * enclaves);
 
 /// Get the type support structure for a Python ROS message type.
 /**
