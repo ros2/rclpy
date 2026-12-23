@@ -29,21 +29,6 @@
 
 namespace rclpy
 {
-namespace
-{
-// rcl_publish and rcl_publish_serialized_message return RCL_RET_PUBLISHER_INVALID
-// when the publisher's context was shut down, for example by rclpy's signal handler
-// while a callback was running.
-bool
-publisher_context_is_shut_down(const rcl_publisher_t * publisher)
-{
-  // This sets an error only if the publisher itself is invalid, and then the same one
-  // that rcl_publish already set.
-  const rcl_context_t * context = rcl_publisher_get_context(publisher);
-  return nullptr != context && !rcl_context_is_valid(context);
-}
-}  // namespace
-
 Publisher::Publisher(
   Node & node, py::object pymsg_type, std::string topic,
   py::object pyqos_profile)
@@ -138,8 +123,9 @@ Publisher::publish(py::object pymsg)
   }
 
   rcl_ret_t ret = rcl_publish(rcl_publisher_.get(), raw_ros_message.get(), NULL);
-  if (RCL_RET_PUBLISHER_INVALID == ret && publisher_context_is_shut_down(rcl_publisher_.get())) {
-    // Drop the message, as rclcpp does.
+  if (RCL_RET_PUBLISHER_INVALID == ret && !node_.context_ok()) {
+    // The context was shut down, for example by rclpy's signal handler while a callback was
+    // running. Drop the message, as rclcpp does.
     rcl_reset_error();
     return;
   }
@@ -157,7 +143,7 @@ Publisher::publish_raw(std::string msg)
   serialized_msg.buffer = reinterpret_cast<uint8_t *>(const_cast<char *>(msg.c_str()));
 
   rcl_ret_t ret = rcl_publish_serialized_message(rcl_publisher_.get(), &serialized_msg, NULL);
-  if (RCL_RET_PUBLISHER_INVALID == ret && publisher_context_is_shut_down(rcl_publisher_.get())) {
+  if (RCL_RET_PUBLISHER_INVALID == ret && !node_.context_ok()) {
     // Drop the message, as publish does: Python uses one method for both.
     rcl_reset_error();
     return;
