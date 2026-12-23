@@ -2,6 +2,11 @@
 Changelog for package rclpy
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Don't empty the GetParameters reply for one uninitialized parameter (`#1807 <https://github.com/ros2/rclpy/issues/1807>`_)
+* Contributors: Michael Carroll
+
 11.1.0 (2026-12-11)
 -------------------
 * Import the interface base classes from rosidl_generator_py (`#1808 <https://github.com/ros2/rclpy/issues/1808>`_)
