@@ -348,6 +348,8 @@ class BaseNode(ABC):
 
         The name and type in the given descriptor is ignored, and should be specified using
         the name argument to this function and the default value's type instead.
+        An explicitly declared array type is used when the value is an empty sequence,
+        which has no element type from which to infer one.
 
         :param name: Fully-qualified name of the parameter, including its namespace.
         :param value: Value of the parameter to declare.
@@ -382,6 +384,8 @@ class BaseNode(ABC):
         optionally providing a value and a descriptor.
         The name and type in the given descriptors are ignored, and should be specified using
         the name argument to this function and the default value's type instead.
+        An explicitly declared array type is used when the value is an empty sequence,
+        which has no element type from which to infer one.
         For each entry in the list, a parameter with a name of "namespace.name"
         will be declared.
         The resulting value for each declared parameter will be returned, considering
@@ -479,7 +483,8 @@ class BaseNode(ABC):
                     if isinstance(value, ParameterValue):
                         descriptor.type = value.type
                     else:
-                        descriptor.type = Parameter.Type.from_parameter_value(value).value
+                        descriptor.type = Parameter.Type.from_parameter_value(
+                            value, descriptor.type).value
                     if descriptor.type == ParameterType.PARAMETER_NOT_SET:
                         raise ValueError(
                             'Cannot declare a statically typed parameter with default value '
@@ -494,7 +499,23 @@ class BaseNode(ABC):
                                  'being included in self._parameter_overrides, and ',
                                  'ignore_override=False')
 
-            parameter_list.append(Parameter(name, value=value))
+            if (
+                isinstance(value, (list, tuple))
+                and len(value) == 0
+                and descriptor.type in (
+                    ParameterType.PARAMETER_BYTE_ARRAY,
+                    ParameterType.PARAMETER_BOOL_ARRAY,
+                    ParameterType.PARAMETER_INTEGER_ARRAY,
+                    ParameterType.PARAMETER_DOUBLE_ARRAY,
+                    ParameterType.PARAMETER_STRING_ARRAY,
+                )
+            ):
+                # An empty sequence has no element type to infer from; use the
+                # explicitly declared descriptor type instead of defaulting to
+                # BYTE_ARRAY in Parameter.Type.from_parameter_value().
+                parameter_list.append(Parameter(name, Parameter.Type(descriptor.type), value))
+            else:
+                parameter_list.append(Parameter(name, value=value))
             descriptors.update({name: descriptor})
 
         parameters_already_declared = [

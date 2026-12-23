@@ -60,12 +60,20 @@ class Parameter(Generic[AllowableParameterValueT]):
         STRING_ARRAY = ParameterType.PARAMETER_STRING_ARRAY
 
         @classmethod
-        def from_parameter_value(cls,
-                                 parameter_value: AllowableParameterValue
-                                 ) -> Parameter.Type:
+        def from_parameter_value(
+            cls,
+            parameter_value: AllowableParameterValue,
+            descriptor_type: Optional[int] = None,
+        ) -> Parameter.Type:
             """
             Get a Parameter.Type from a given variable.
 
+            An empty sequence is ambiguous: every element check is vacuously true,
+            so the type would default to ``BYTE_ARRAY``.  When the caller has an
+            explicitly declared descriptor type, use it to disambiguate that case.
+
+            :param parameter_value: value to infer the type from.
+            :param descriptor_type: optional explicitly declared parameter type.
             :return: A Parameter.Type corresponding to the instance type of the given value.
             :raises: TypeError if the conversion to a type was not possible.
             """
@@ -80,6 +88,17 @@ class Parameter(Generic[AllowableParameterValueT]):
             elif isinstance(parameter_value, str):
                 return Parameter.Type.STRING
             elif isinstance(parameter_value, (list, tuple, array.array)):
+                if (
+                    len(parameter_value) == 0
+                    and descriptor_type is not None
+                    and descriptor_type != ParameterType.PARAMETER_NOT_SET
+                ):
+                    try:
+                        declared_type = cls(descriptor_type)
+                    except ValueError:
+                        declared_type = None
+                    if declared_type is not None and declared_type.check(parameter_value):
+                        return declared_type
                 if all(isinstance(v, bytes) for v in parameter_value):
                     return Parameter.Type.BYTE_ARRAY
                 elif all(isinstance(v, bool) for v in parameter_value):

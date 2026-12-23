@@ -15,6 +15,7 @@
 from array import array
 import os
 from tempfile import NamedTemporaryFile
+from typing import Any
 import unittest
 
 import pytest
@@ -109,6 +110,47 @@ class TestParameter(unittest.TestCase):
         p = Parameter('myparam', value=['hello', 'world'])
         self.assertEqual(p.type_, Parameter.Type.STRING_ARRAY)
         self.assertEqual(p.value, ['hello', 'world'])
+
+    def test_from_parameter_value_empty_array_uses_descriptor_type(self) -> None:
+        empty: list[Any] = []
+        self.assertEqual(
+            Parameter.Type.STRING_ARRAY,
+            Parameter.Type.from_parameter_value(
+                empty, ParameterType.PARAMETER_STRING_ARRAY))
+        self.assertEqual(
+            Parameter.Type.INTEGER_ARRAY,
+            Parameter.Type.from_parameter_value(
+                empty, ParameterType.PARAMETER_INTEGER_ARRAY))
+        self.assertEqual(
+            Parameter.Type.DOUBLE_ARRAY,
+            Parameter.Type.from_parameter_value(
+                empty, ParameterType.PARAMETER_DOUBLE_ARRAY))
+        self.assertEqual(
+            Parameter.Type.BOOL_ARRAY,
+            Parameter.Type.from_parameter_value(
+                empty, ParameterType.PARAMETER_BOOL_ARRAY))
+        self.assertEqual(
+            Parameter.Type.BYTE_ARRAY,
+            Parameter.Type.from_parameter_value(
+                empty, ParameterType.PARAMETER_BYTE_ARRAY))
+
+    def test_from_parameter_value_empty_array_falls_back_without_descriptor(self) -> None:
+        self.assertEqual(
+            Parameter.Type.BYTE_ARRAY, Parameter.Type.from_parameter_value([]))
+        self.assertEqual(
+            Parameter.Type.BYTE_ARRAY,
+            Parameter.Type.from_parameter_value(
+                [], ParameterType.PARAMETER_NOT_SET))
+        # A non-array descriptor type can not hold an empty sequence, so fall back.
+        self.assertEqual(
+            Parameter.Type.BYTE_ARRAY,
+            Parameter.Type.from_parameter_value(
+                [], ParameterType.PARAMETER_STRING))
+        # The descriptor only disambiguates empty sequences; non-empty values win.
+        self.assertEqual(
+            Parameter.Type.STRING_ARRAY,
+            Parameter.Type.from_parameter_value(
+                ['hello'], ParameterType.PARAMETER_INTEGER_ARRAY))
 
     def test_create_not_set_parameter(self) -> None:
         p = Parameter('myparam', Parameter.Type.NOT_SET)

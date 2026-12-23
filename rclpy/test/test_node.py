@@ -1245,6 +1245,23 @@ class TestNode(unittest.TestCase):
             self.node.declare_parameter(
                 'wrong_parameter_value_type_not_set', Parameter.Type.NOT_SET)
 
+    def test_declare_parameters_empty_array_uses_descriptor_type(self) -> None:
+        parameters: list[tuple[str, list[Any], ParameterDescriptor]] = [
+            ('empty_string_array', [], ParameterDescriptor(
+                type=ParameterType.PARAMETER_STRING_ARRAY)),
+            ('empty_integer_array', [], ParameterDescriptor(
+                type=ParameterType.PARAMETER_INTEGER_ARRAY)),
+        ]
+        result = self.node.declare_parameters('', parameters)
+        self.assertEqual(
+            [Parameter.Type.STRING_ARRAY, Parameter.Type.INTEGER_ARRAY],
+            [parameter.type_ for parameter in result])
+        self.assertEqual([[], []], [parameter.value for parameter in result])
+
+        # Without a descriptor type the long-standing BYTE_ARRAY inference is unchanged.
+        result = self.node.declare_parameters('', [('empty_untyped_array', [])])
+        self.assertEqual(Parameter.Type.BYTE_ARRAY, result[0].type_)
+
     def return_none_parameter_callback(self, parameter_list: List[Parameter[Any]]) -> None:
         return None
 
