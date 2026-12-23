@@ -2,6 +2,23 @@
 Changelog for package rclpy
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Only post one dispatch per ready timer in the EventsExecutor (`#1800 <https://github.com/ros2/rclpy/issues/1800>`_) (`#1828 <https://github.com/ros2/rclpy/issues/1828>`_)
+  When ROS time is updated several times before a ready timer's dispatch
+  gets to run (for example a burst of /clock messages while the executor
+  is busy), UpdateTimers posted another DispatchTimer for that timer on
+  every update.  Each extra dispatch called rcl_timer_call_with_info on a
+  timer that was no longer due, firing the callback early and pushing the
+  next call time a full period further out each time.
+  Post a dispatch only when the timer is not already waiting in
+  ready_timers\_.  This matches the default executor, which fires a ready timer
+  once.
+  Fixes `#1799 <https://github.com/ros2/rclpy/issues/1799>`_
+  (cherry picked from commit 202852b657d7ca3e4e2d171ab589056444e6d241)
+  Co-authored-by: Sudarshan Sridhar <117431931+sudarshan-sridhar@users.noreply.github.com>
+* Contributors: mergify[bot]
+
 10.0.12 (2026-12-07)
 --------------------
 
