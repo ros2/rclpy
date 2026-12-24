@@ -731,11 +731,15 @@ class TestEventsExecutor(unittest.TestCase):
         # Create two timers with the same interval, both set to cancel the other from the callback.
         # Only one of the callbacks should be delivered, though we can't necessarily predict which
         # one.
+        handler_called: rclpy.Future[None] = rclpy.Future()
+
         def handler() -> None:
             nonlocal count  # type: ignore[misc]
             count += 1
             timer1.cancel()
             timer2.cancel()
+            if not handler_called.done():
+                handler_called.set_result(None)
 
         count = 0
         timer1 = rostime_node.create_timer(0.01, handler)
@@ -743,7 +747,8 @@ class TestEventsExecutor(unittest.TestCase):
         self._spin_for(0.0)
         self.assertEqual(count, 0)
         clock_node.advance_time(10)
-        self._spin_for(0.0)
+        # The /clock message has to be delivered before the timers become ready, so wait for it.
+        self._expect_future_done(handler_called)
         self.assertEqual(count, 1)
         clock_node.advance_time(10)
         self._spin_for(0.0)
