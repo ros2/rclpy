@@ -136,7 +136,14 @@ convert_to_py(void * message, py::object pyclass)
   if (!convert) {
     throw py::error_already_set();
   }
-  return py::reinterpret_steal<py::object>(convert(message));
+  PyObject * pymessage = convert(message);
+  if (!pymessage) {
+    // The converter returns NULL with a Python exception set, for example when the message
+    // constructor raises KeyboardInterrupt. Raise that exception: an empty object would be
+    // reported later as an unrelated pybind11 cast error.
+    throw py::error_already_set();
+  }
+  return py::reinterpret_steal<py::object>(pymessage);
 }
 
 const char *

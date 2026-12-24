@@ -74,6 +74,8 @@ convert_from_py(py::object pyclass);
 /// Convert a ROS message from a C type to a Python type.
 /**
  * Raises AttributeError if \p pyclass is missing a required attribute.
+ * Raises the Python exception that the conversion raised, for example from the
+ * constructor of \p pyclass.
  *
  * \param[in] message ROS message C type instance to be converted.
  * \param[in] pyclass ROS message Python type to convert to.
