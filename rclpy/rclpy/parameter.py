@@ -304,7 +304,7 @@ def get_parameter_value(string_value: str) -> ParameterValue:
             value.string_value = string_value
     else:
         value.type = ParameterType.PARAMETER_STRING
-        value.string_value = yaml_value if yaml_value is not None else string_value
+        value.string_value = yaml_value if isinstance(yaml_value, str) else string_value
     return value
 
 
