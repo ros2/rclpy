@@ -14,6 +14,7 @@
 
 import asyncio
 import os
+import sys
 import threading
 import time
 from typing import Generator
@@ -1423,6 +1424,66 @@ class TestExecutor(unittest.TestCase):
                         self.assertEqual(node_added_by_caller, self.node in executor.get_nodes())
                     finally:
                         executor.shutdown()
+
+    def test_multi_threaded_spin_until_future_complete_no_deferred_or_duplicate_exception(
+        self
+    ) -> None:
+        # Regression test for https://github.com/ros2/rclpy/issues/1659:
+        # 1. A task or multi-step coroutine awaited by spin_until_future_complete() must
+        #    raise its exception during that spin and must not remain in _futures to
+        #    double-raise on a subsequent spin.
+        # 2. A non-target task raising during spin_until_future_complete() must wake the
+        #    executor and propagate its exception immediately rather than deferring it to
+        #    the next spin or stalling until timeout.
+        old_interval = sys.getswitchinterval()
+        sys.setswitchinterval(1e-6)
+        executor = MultiThreadedExecutor(num_threads=2, context=self.context)
+        executor.add_node(self.node)
+        try:
+            for i in range(30):
+                first_fut: Future[None] = executor.create_future()
+                second_fut: Future[None] = executor.create_future()
+
+                async def coro_that_raises(idx: int = i) -> None:
+                    first_fut.set_result(None)
+                    await second_fut
+                    raise RuntimeError(f'coro boom {idx}')
+
+                coro_task = executor.create_task(coro_that_raises)
+                executor.spin_until_future_complete(first_fut, timeout_sec=5)
+                second_fut.set_result(None)
+
+                with self.assertRaises(RuntimeError) as cm:
+                    executor.spin_until_future_complete(coro_task, timeout_sec=5)
+                self.assertIn(f'coro boom {i}', str(cm.exception))
+
+                # Follow-up spin on the same executor must not re-raise the handled error.
+                ok_task = executor.create_task(lambda: 'ok')
+                executor.spin_until_future_complete(ok_task, timeout_sec=5)
+                self.assertEqual('ok', ok_task.result())
+
+                # Non-target background task raising while waiting on another future must
+                # propagate promptly without waiting out the full timeout or deferring.
+                uncompleted_fut: Future[None] = executor.create_future()
+
+                def failing_background_task(idx: int = i) -> None:
+                    time.sleep(0.0002)
+                    raise RuntimeError(f'background boom {idx}')
+
+                executor.create_task(failing_background_task)
+                start = time.perf_counter()
+                with self.assertRaises(RuntimeError) as cm2:
+                    executor.spin_until_future_complete(uncompleted_fut, timeout_sec=5)
+                elapsed = time.perf_counter() - start
+                self.assertIn(f'background boom {i}', str(cm2.exception))
+                self.assertLess(elapsed, 2.0)
+
+                followup_task = executor.create_task(lambda: 'still_healthy')
+                executor.spin_until_future_complete(followup_task, timeout_sec=5)
+                self.assertEqual('still_healthy', followup_task.result())
+        finally:
+            sys.setswitchinterval(old_interval)
+            executor.shutdown()
 
 
 if __name__ == '__main__':

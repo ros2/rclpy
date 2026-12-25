@@ -14,6 +14,7 @@
 
 from collections import deque
 from collections.abc import Awaitable
+from concurrent.futures import Future as ConcurrentFuture
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from contextlib import ExitStack
@@ -569,17 +570,24 @@ class Executor(ContextManager['Executor']):
         finally:
             self._exit_spin()
 
+        # Reap any completed worker tasks (e.g. in MultiThreadedExecutor) so
+        # task exceptions raised during the spin are propagated immediately and
+        # completed tasks do not remain queued to re-raise on the next spin.
+        self._check_for_exceptions()
+
         # If the future completed with an exception, re-raise it. The
         # SingleThreadedExecutor re-raises synchronously inside _spin_once_impl
-        # so we never reach this code in that case. The MultiThreadedExecutor
-        # runs handlers on worker threads; the outer loop above can observe
-        # future.done() == True and exit before the next _spin_once_impl
-        # iteration would have called future.result(). Surfacing the
-        # exception here keeps the contract uniform across executor types.
+        # so we never reach this code in that case. This also surfaces
+        # exceptions on futures that were already done before spinning or were
+        # completed externally rather than as an executor Task.
         if future.done():
             exc = future.exception()
             if exc is not None:
                 raise exc
+
+    def _check_for_exceptions(self) -> None:
+        """Re-raise any pending exceptions from completed background tasks."""
+        pass
 
     def spin_once(self, timeout_sec: Optional[float] = None) -> None:
         """
@@ -1181,6 +1189,17 @@ class SingleThreadedExecutor(Executor):
             self._exit_spin()
 
 
+@dataclass(frozen=True)
+class _WaitCondition:
+    """Combine a caller wait condition with an executor pending-exception check."""
+
+    wait_condition: Callable[[], bool]
+    has_pending_exception: Callable[[], bool]
+
+    def __call__(self) -> bool:
+        return self.wait_condition() or self.has_pending_exception()
+
+
 class MultiThreadedExecutor(Executor):
     """
     Runs callbacks in a pool of threads.
@@ -1216,14 +1235,37 @@ class MultiThreadedExecutor(Executor):
         self._executor = ThreadPoolExecutor(num_threads)
         self._futures_lock = threading.Lock()
 
+    def _has_pending_exception(self) -> bool:
+        with self._futures_lock:
+            return any(f.done() and f._exception is not None for f in self._futures)
+
+    def _wake_on_handler_exception(
+        self,
+        handler: Task[Any],
+        _pool_future: ConcurrentFuture[None]
+    ) -> None:
+        if handler._exception is not None:
+            try:
+                self.wake()
+            except (InvalidHandle, AttributeError):
+                pass
+
+    def _check_for_exceptions(self) -> None:
+        with self._futures_lock:
+            done_futures = [f for f in self._futures if f.done() or f.cancelled()]
+            for future in done_futures:
+                self._futures.remove(future)
+                future.result()  # raise any exceptions
+
     def _spin_once_impl(
         self,
         timeout_sec: Optional[Union[float, TimeoutObject]] = None,
         wait_condition: Callable[[], bool] = lambda: False
     ) -> None:
+        condition = _WaitCondition(wait_condition, self._has_pending_exception)
         try:
             handler, entity, node = self.wait_for_ready_callbacks(
-                timeout_sec, None, wait_condition)
+                timeout_sec, None, condition)
         except ExternalShutdownException:
             pass
         except ShutdownException:
@@ -1233,16 +1275,26 @@ class MultiThreadedExecutor(Executor):
         except ConditionReachedException:
             pass
         else:
-            self._executor.submit(handler)
-            self._futures.append(handler)
+            added_future = False
             with self._futures_lock:
-                done_futures = [f for f in self._futures if f.done() or f.cancelled()]
-                for future in done_futures:
-                    self._futures.remove(future)
-                    future.result()  # raise any exceptions
+                if handler not in self._futures:
+                    self._futures.append(handler)
+                    added_future = True
+            try:
+                pool_future = self._executor.submit(handler)
+            except BaseException:
+                if added_future:
+                    with self._futures_lock:
+                        if handler in self._futures:
+                            self._futures.remove(handler)
+                raise
+            pool_future.add_done_callback(
+                partial(self._wake_on_handler_exception, handler))
 
             # Yield GIL so executor threads have a chance to run.
             os.sched_yield() if hasattr(os, 'sched_yield') else time.sleep(0)
+        finally:
+            self._check_for_exceptions()
 
     def spin_once(self, timeout_sec: Optional[float] = None) -> None:
         # Mark executor as spinning to prevent concurrent spins
