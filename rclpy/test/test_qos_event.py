@@ -19,6 +19,7 @@ import unittest
 from unittest.mock import Mock
 
 import rclpy
+from rclpy.event_handler import EventHandler
 from rclpy.event_handler import PublisherEventCallbacks
 from rclpy.event_handler import QoSLivelinessChangedInfo
 from rclpy.event_handler import QoSLivelinessLostInfo
@@ -521,3 +522,45 @@ class TestQoSEvent(unittest.TestCase):
             QoSPublisherEventType.RCL_PUBLISHER_MATCHED))
         self.assertTrue(subscription_event_type_is_supported(
             QoSSubscriptionEventType.RCL_SUBSCRIPTION_MATCHED))
+
+    def _create_subscription_with_matched_event_handler(
+        self
+    ) -> tuple[Subscription[EmptyMsg], EventHandler]:
+        subscription = self.node.create_subscription(
+            EmptyMsg, self.topic_name, Mock(), 10,
+            event_callbacks=SubscriptionEventCallbacks(
+                matched=Mock(), use_default_callbacks=False))
+        self.assertEqual(len(subscription.event_handlers), 1)
+        return subscription, subscription.event_handlers[0]
+
+    def test_event_handler_add_to_wait_set_while_destruction_pending(self) -> None:
+        # Regression test for https://github.com/ros2/rclpy/issues/1206
+        subscription, event_handler = self._create_subscription_with_matched_event_handler()
+        assert self.context.handle is not None
+        with self.context.handle:
+            wait_set = _rclpy.WaitSet(0, 0, 0, 0, 0, 1, self.context.handle)
+
+        # The executor holds every waitable while it builds the wait set...
+        with event_handler:
+            # ...while another thread destroys the subscription. Destruction is deferred
+            # because the handle is in use, so it is still valid to add it to the wait set.
+            self.node.destroy_subscription(subscription)
+            event_handler.add_to_wait_set(wait_set)
+
+    def test_event_handler_take_data_after_destruction(self) -> None:
+        # Regression test for https://github.com/ros2/rclpy/issues/1206
+        subscription, event_handler = self._create_subscription_with_matched_event_handler()
+        self.node.create_publisher(EmptyMsg, self.topic_name, 10)
+        assert self.context.handle is not None
+        with self.context.handle:
+            wait_set = _rclpy.WaitSet(0, 0, 0, 0, 0, 1, self.context.handle)
+
+        with event_handler:
+            event_handler.add_to_wait_set(wait_set)
+            wait_set.wait(5_000_000_000)
+            self.assertTrue(event_handler.is_ready(wait_set))
+
+        # The subscription is destroyed after its event was reported ready but before the
+        # executor takes the data. There is nothing left to take.
+        self.node.destroy_subscription(subscription)
+        self.assertIsNone(event_handler.take_data())
