@@ -13,6 +13,7 @@
 # limitations under the License.
 
 from array import array
+import math
 import os
 from tempfile import NamedTemporaryFile
 import unittest
@@ -473,6 +474,48 @@ class TestParameter(unittest.TestCase):
             if os.path.exists(f.name):
                 os.unlink(f.name)
         self.assertRaises(FileNotFoundError, parameter_dict_from_yaml_file, 'unknown_file')
+
+    def test_parameter_dict_from_yaml_file_special_floats(self) -> None:
+        yaml_string = """
+            /param_test_target:
+                ros__parameters:
+                    nan_val: .nan
+                    inf_val: .inf
+                    neg_inf_val: -.inf
+                    normal_float: 3.14
+                    float_array_special: [.nan, 1.0, .inf, -.inf]
+            """
+        with NamedTemporaryFile(mode='w', delete=False) as f:
+            f.write(yaml_string)
+            file_path = f.name
+        try:
+            params = parameter_dict_from_yaml_file(
+                file_path, target_nodes=['/param_test_target'])
+        finally:
+            if os.path.exists(file_path):
+                os.unlink(file_path)
+
+        assert params['nan_val'].value.type == ParameterType.PARAMETER_DOUBLE
+        assert math.isnan(params['nan_val'].value.double_value)
+
+        assert params['inf_val'].value.type == ParameterType.PARAMETER_DOUBLE
+        assert math.isinf(params['inf_val'].value.double_value)
+        assert params['inf_val'].value.double_value > 0
+
+        assert params['neg_inf_val'].value.type == ParameterType.PARAMETER_DOUBLE
+        assert math.isinf(params['neg_inf_val'].value.double_value)
+        assert params['neg_inf_val'].value.double_value < 0
+
+        assert params['normal_float'].value.type == ParameterType.PARAMETER_DOUBLE
+        assert params['normal_float'].value.double_value == 3.14
+
+        assert params['float_array_special'].value.type == ParameterType.PARAMETER_DOUBLE_ARRAY
+        arr = params['float_array_special'].value.double_array_value
+        assert len(arr) == 4
+        assert math.isnan(arr[0])
+        assert arr[1] == 1.0
+        assert math.isinf(arr[2]) and arr[2] > 0
+        assert math.isinf(arr[3]) and arr[3] < 0
 
 
 if __name__ == '__main__':
