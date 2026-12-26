@@ -646,6 +646,7 @@ class Executor(ContextManager['Executor']):
 
                 # User might change the Timer.callback function signature at runtime,
                 # so it needs to check the signature every time.
+                arg_name: str | None = None
                 if tmr.callback:
                     arg_name = check_argument_type(tmr.callback, target_type=TimerInfo)
                 if arg_name is not None:
