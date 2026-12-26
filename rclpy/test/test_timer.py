@@ -275,6 +275,14 @@ def test_timer_info_construction() -> None:
     assert timer_info_copy.actual_call_time.clock_type == ClockType.STEADY_TIME
 
 
+def test_timer_without_callback(test_node: Node) -> None:
+    timer = test_node.create_timer(0.0, callback=None)
+    with SingleThreadedExecutor(context=test_node.context) as executor:
+        assert executor.add_node(test_node)
+        assert timer.is_ready()
+        executor.spin_once(timeout_sec=0)
+
+
 def test_timer_with_info() -> None:
     node = None
     executor = None
