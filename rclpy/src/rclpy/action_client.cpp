@@ -226,6 +226,12 @@ ActionClient::is_action_server_available()
   return is_available;
 }
 
+bool
+ActionClient::wait_for_graph_change(int64_t timeout_nsec)
+{
+  return rclpy::wait_for_graph_change(node_, timeout_nsec);
+}
+
 void
 ActionClient::add_to_waitset(WaitSet & wait_set)
 {
@@ -386,6 +392,9 @@ define_action_client(py::object module)
   .def(
     "is_action_server_available", &ActionClient::is_action_server_available,
     "Check if an action server is available for the given action client.")
+  .def(
+    "wait_for_graph_change", &ActionClient::wait_for_graph_change,
+    "Wait until the action client's node sees the ROS graph change; false on timeout.")
   .def(
     "add_to_waitset", &ActionClient::add_to_waitset,
     "Add an action entity to a wait set.")

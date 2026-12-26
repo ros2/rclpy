@@ -75,6 +75,16 @@ public:
   bool
   service_server_is_available();
 
+  /// Wait until the ROS graph seen by this client's node changes
+  /**
+   * See rclpy::wait_for_graph_change().
+   *
+   * \param[in] timeout_nsec nanoseconds to wait on the steady clock; negative waits forever
+   * \return True if the graph changed, False if the timeout expired first
+   */
+  bool
+  wait_for_graph_change(int64_t timeout_nsec);
+
   /// Take a response from a given client
   /**
    * Raises ValueError if pyclient is not a client capsule

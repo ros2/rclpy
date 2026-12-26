@@ -212,6 +212,22 @@ private:
   std::shared_ptr<rcl_node_t> rcl_node_;
 };
 
+/// Wait until the ROS graph seen by a node changes, or until a timeout.
+/**
+ * Waits on the node's graph guard condition, which the middleware triggers when an entity
+ * anywhere in the graph appears or disappears.
+ * The timeout is measured on the steady clock, so a paused sim clock does not stop it.
+ * The GIL is released while waiting.
+ *
+ * Raises RCLError if the wait set cannot be set up or the wait fails.
+ *
+ * \param[in] node the node whose view of the graph to watch
+ * \param[in] timeout_nsec nanoseconds to wait; negative waits forever
+ * \return True if the graph changed, False if the timeout expired first
+ */
+bool
+wait_for_graph_change(const Node & node, int64_t timeout_nsec);
+
 void
 define_node(py::object module);
 }  // namespace rclpy
