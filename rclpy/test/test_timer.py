@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from collections.abc import Callable
 from collections.abc import Generator
 import functools
 import os
@@ -25,7 +26,9 @@ import pytest
 import rclpy
 from rclpy.clock_type import ClockType
 from rclpy.constants import S_TO_NS
+from rclpy.executors import Executor
 from rclpy.executors import SingleThreadedExecutor
+from rclpy.experimental import EventsExecutor
 from rclpy.node import Node
 from rclpy.timer import TimerInfo
 
@@ -273,6 +276,15 @@ def test_timer_info_construction() -> None:
     assert timer_info_copy.actual_call_time.nanoseconds == 987654321
     assert timer_info_copy.expected_call_time.clock_type == ClockType.STEADY_TIME
     assert timer_info_copy.actual_call_time.clock_type == ClockType.STEADY_TIME
+
+
+@pytest.mark.parametrize('make_executor', [SingleThreadedExecutor, EventsExecutor])
+def test_timer_without_callback(test_node: Node, make_executor: Callable[..., Executor]) -> None:
+    timer = test_node.create_timer(0.0, callback=None)
+    with make_executor(context=test_node.context) as executor:
+        assert executor.add_node(test_node)
+        assert timer.is_ready()
+        executor.spin_once(timeout_sec=0)
 
 
 def test_timer_with_info() -> None:

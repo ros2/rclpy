@@ -367,6 +367,14 @@ void EventsExecutor::HandleTimerReady(py::handle timer, const rcl_timer_call_inf
 {
   py::gil_scoped_acquire gil_acquire;
   py::object callback = timer.attr("callback");
+  if (callback.is_none()) {
+    // A timer with a period of 0 is always ready. Stop here so spin_once() can return.
+    if (stop_after_user_callback_) {
+      events_queue_.Stop();
+    }
+    return;
+  }
+
   // We need to distinguish callbacks that want a TimerInfo object from those that don't.
   // Executor._take_timer() actually checks if an argument has type markup expecting a TypeInfo
   // object.  This seems like overkill, vs just checking if it wants an argument at all?
