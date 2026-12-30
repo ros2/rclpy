@@ -15,6 +15,8 @@
 import os
 import sys
 import threading
+import time
+from typing import Callable
 from typing import List
 from typing import Optional
 from typing import Sequence
@@ -162,3 +164,44 @@ def timeout_sec_to_nsec(timeout_sec: Optional[float]) -> int:
     else:
         # wait for given time
         return int(float(timeout_sec) * S_TO_NS)
+
+
+# A middleware can report a server ready a little after the graph event for it, and no further
+# event may follow, so each wait on the graph is cut to this many seconds before readiness is
+# checked again. rclcpp's ClientBase::wait_for_service_nanoseconds caps its waits at 100 ms for the
+# same reason.
+_GRAPH_WAIT_SLICE_SEC = 0.1
+
+
+def _wait_for_graph_ready(
+    is_ready: Callable[[], bool],
+    wait_for_graph_change: Callable[[int], bool],
+    context: Context,
+    timeout_sec: Optional[float],
+) -> bool:
+    """
+    Wait until ``is_ready()`` is true, checking again each time the ROS graph changes.
+
+    The timeout runs on steady time, so a server that is already up is still noticed when
+    ``use_sim_time`` is set and the simulation clock is paused.
+
+    :param is_ready: Returns ``True`` once what is waited for is in the graph.
+    :param wait_for_graph_change: Blocks for at most the given nanoseconds, returning early when
+        the graph changes.
+    :param context: Stop waiting once this context is shut down.
+    :param timeout_sec: Seconds to wait. If ``None``, then wait forever.
+    :return: ``is_ready()`` when the wait ends.
+    """
+    # On Windows with CPython < 3.13, monotonic() ticks every ~15.6 ms and can end this loop a
+    # tick early; perf_counter() is steady and fine-grained everywhere, as in
+    # Executor.spin_until_future_complete.
+    deadline = None if timeout_sec is None else time.perf_counter() + timeout_sec
+    while context.ok() and not is_ready():
+        wait_sec = _GRAPH_WAIT_SLICE_SEC
+        if deadline is not None:
+            remaining_sec = deadline - time.perf_counter()
+            if remaining_sec <= 0.0:
+                break
+            wait_sec = min(wait_sec, remaining_sec)
+        wait_for_graph_change(timeout_sec_to_nsec(wait_sec))
+    return is_ready()

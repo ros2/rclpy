@@ -20,12 +20,17 @@
 #include <rcl/logging.h>
 #include <rcl/logging_rosout.h>
 #include <rcl/types.h>
+#include <rcl/wait.h>
 #include <rcl_interfaces/msg/parameter_type.h>
 #include <rcl_yaml_param_parser/parser.h>
 #include <rcutils/format_string.h>
 
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <regex>
 #include <stdexcept>
 #include <string>
@@ -539,6 +544,92 @@ Node::Node(
       throw RCLError("failed to initialize rosout publisher");
     }
   }
+}
+
+bool
+Node::wait_for_graph_change(int64_t timeout_nsec) const
+{
+  using std::chrono::steady_clock;
+  const bool forever = timeout_nsec < 0;
+  const steady_clock::time_point deadline =
+    steady_clock::now() + std::chrono::nanoseconds(forever ? 0 : timeout_nsec);
+
+  rcl_node_t * rcl_node = rcl_ptr();
+  const rcl_guard_condition_t * graph_guard_condition =
+    rcl_node_get_graph_guard_condition(rcl_node);
+  if (nullptr == graph_guard_condition) {
+    throw RCLError("failed to get graph guard condition");
+  }
+
+  GraphWaiter & waiter = *graph_waiter_;
+  py::gil_scoped_release gil_release;
+  std::unique_lock<std::mutex> lock(waiter.mutex);
+  const uint64_t seen = waiter.change_count;
+  // Another thread has the guard condition in its wait set. It notifies when it sees a change,
+  // and when it stops waiting, so that this thread can take its place.
+  while (waiter.waiting) {
+    if (forever) {
+      waiter.changed.wait(lock);
+    } else if (std::cv_status::timeout == waiter.changed.wait_until(lock, deadline)) {
+      return waiter.change_count != seen;
+    }
+    if (waiter.change_count != seen) {
+      return true;
+    }
+  }
+  waiter.waiting = true;
+  lock.unlock();
+
+  bool changed = false;
+  RCPPUTILS_SCOPE_EXIT(
+    {
+      lock.lock();
+      waiter.waiting = false;
+      if (changed) {
+        ++waiter.change_count;
+      }
+      lock.unlock();
+      waiter.changed.notify_all();
+    });
+
+  rcl_wait_set_t wait_set = rcl_get_zero_initialized_wait_set();
+  rcl_ret_t ret = rcl_wait_set_init(
+    &wait_set, 0, 1, 0, 0, 0, 0, rcl_node->context, rcl_get_default_allocator());
+  if (RCL_RET_OK != ret) {
+    throw RCLError("failed to initialize wait set");
+  }
+  RCPPUTILS_SCOPE_EXIT(
+    {
+      if (RCL_RET_OK != rcl_wait_set_fini(&wait_set)) {
+        RCUTILS_SAFE_FWRITE_TO_STDERR(
+          "[rclpy|" RCUTILS_STRINGIFY(__FILE__) ":" RCUTILS_STRINGIFY(__LINE__) "]: "
+          "failed to fini graph wait set: ");
+        RCUTILS_SAFE_FWRITE_TO_STDERR(rcl_get_error_string().str);
+        RCUTILS_SAFE_FWRITE_TO_STDERR("\n");
+        rcl_reset_error();
+      }
+    });
+
+  ret = rcl_wait_set_add_guard_condition(&wait_set, graph_guard_condition, nullptr);
+  if (RCL_RET_OK != ret) {
+    throw RCLError("failed to add graph guard condition to wait set");
+  }
+
+  int64_t remaining_nsec = -1;
+  if (!forever) {
+    remaining_nsec = std::max<int64_t>(
+      0, std::chrono::duration_cast<std::chrono::nanoseconds>(
+        deadline - steady_clock::now()).count());
+  }
+  ret = rcl_wait(&wait_set, remaining_nsec);
+  if (RCL_RET_TIMEOUT == ret) {
+    return false;
+  }
+  if (RCL_RET_OK != ret) {
+    throw RCLError("failed to wait for graph change");
+  }
+  changed = true;
+  return true;
 }
 
 void

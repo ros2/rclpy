@@ -14,7 +14,6 @@
 
 from collections.abc import Callable
 import threading
-import time
 from types import TracebackType
 from typing import Dict
 from typing import Generic
@@ -30,6 +29,7 @@ from rclpy.qos import QoSProfile
 from rclpy.service_introspection import ServiceIntrospectionState
 from rclpy.task import Future
 from rclpy.type_support import Srv, SrvRequestT, SrvResponseT
+from rclpy.utilities import _wait_for_graph_ready
 
 from typing_extensions import Self
 
@@ -272,17 +272,13 @@ class Client(BaseClient[SrvRequestT, SrvResponseT]):
 
         Returns as soon as a server becomes ready or if the timeout expires.
 
-        :param timeout_sec: Seconds to wait. If ``None``, then wait forever.
+        :param timeout_sec: Seconds of steady (monotonic) time to wait, even when the node uses
+            sim time. If ``None``, then wait forever.
         :return: ``True`` if server became ready while waiting or ``False`` on a timeout.
         """
-        # TODO(sloretz) Return as soon as the service is available
-        # This is a temporary implementation. The sleep time is arbitrary.
-        # https://github.com/ros2/rclpy/issues/58
-        sleep_time = 0.25
-        if timeout_sec is None:
-            timeout_sec = float('inf')
-        while self.context.ok() and not self.service_is_ready() and timeout_sec > 0.0:
-            time.sleep(sleep_time)
-            timeout_sec -= sleep_time
+        return _wait_for_graph_ready(
+            self.service_is_ready, self._wait_for_graph_change, self.context, timeout_sec)
 
-        return self.service_is_ready()
+    def _wait_for_graph_change(self, timeout_nsec: int) -> bool:
+        with self.handle:
+            return self.handle.wait_for_graph_change(timeout_nsec)

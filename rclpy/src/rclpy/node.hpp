@@ -19,7 +19,10 @@
 
 #include <rcl/node.h>
 
+#include <condition_variable>
+#include <cstdint>
 #include <memory>
+#include <mutex>
 
 #include "context.hpp"
 #include "destroyable.hpp"
@@ -28,6 +31,21 @@ namespace py = pybind11;
 
 namespace rclpy
 {
+/// Lets one thread at a time wait on a node's graph guard condition.
+/**
+ * rcl_wait and rmw_wait do not allow one guard condition in two wait sets that are waited on at
+ * the same time. The first thread to wait puts the guard condition in its wait set; any other
+ * thread waits on `changed` instead, and is woken when that thread sees a change or stops
+ * waiting, so that one of them can take over.
+ */
+struct GraphWaiter
+{
+  std::mutex mutex;
+  std::condition_variable changed;
+  bool waiting = false;
+  uint64_t change_count = 0;
+};
+
 class Node : public Destroyable, public std::enable_shared_from_this<Node>
 {
 public:
@@ -191,6 +209,24 @@ public:
     return rcl_node_.get();
   }
 
+  /// Wait until the ROS graph seen by this node changes, or until a timeout.
+  /**
+   * Waits on the node's graph guard condition, which the middleware triggers when an entity
+   * anywhere in the graph appears or disappears.
+   * Only one thread at a time has the guard condition in a wait set; other threads calling this
+   * on the same node wait for that thread to report a change, or to stop waiting, and then one
+   * of them takes its place.
+   * The timeout is measured on the steady clock, so a paused sim clock does not stop it.
+   * The GIL is released while waiting.
+   *
+   * Raises RCLError if the wait set cannot be set up or the wait fails.
+   *
+   * \param[in] timeout_nsec nanoseconds to wait; negative waits forever
+   * \return True if the graph changed, False if the timeout expired first
+   */
+  bool
+  wait_for_graph_change(int64_t timeout_nsec) const;
+
   /// Force an early destruction of this object
   void
   destroy() override;
@@ -210,6 +246,9 @@ private:
 
   Context context_;
   std::shared_ptr<rcl_node_t> rcl_node_;
+  // Clients keep their own copy of the Node, so the waiter is shared between copies like
+  // rcl_node_ is.
+  std::shared_ptr<GraphWaiter> graph_waiter_ = std::make_shared<GraphWaiter>();
 };
 
 void

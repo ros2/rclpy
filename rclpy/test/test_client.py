@@ -27,6 +27,7 @@ import rclpy
 import rclpy.context
 import rclpy.executors
 import rclpy.node
+import rclpy.parameter
 from rclpy.utilities import get_rmw_implementation_identifier
 from test_msgs.srv import Empty
 
@@ -122,6 +123,116 @@ class TestClient(unittest.TestCase):
         finally:
             self.node.destroy_client(cli)
             self.node.destroy_service(srv)
+
+    def test_wait_for_service_wakes_on_graph_change(self) -> None:
+        cli = self.node.create_client(GetParameters, 'test_wfs_graph_change')
+        results: List[bool] = []
+        waiter = threading.Thread(
+            target=lambda: results.append(cli.wait_for_service(timeout_sec=10.0)))
+        start = time.monotonic()
+        waiter.start()
+        try:
+            # Let the waiter block in its graph wait before the server appears.
+            time.sleep(0.05)
+            srv = self.node.create_service(
+                GetParameters, 'test_wfs_graph_change',
+                lambda request, response: GetParameters.Response())
+            try:
+                waiter.join()
+                end = time.monotonic()
+                self.assertEqual([True], results)
+                # Polling every 0.25 s instead of waking on the graph event would return no sooner
+                # than 0.25 s after the wait starts.
+                self.assertLess(end - start, 0.25)
+            finally:
+                self.node.destroy_service(srv)
+        finally:
+            waiter.join()
+            self.node.destroy_client(cli)
+
+    def test_wait_for_service_from_two_threads(self) -> None:
+        cli = self.node.create_client(GetParameters, 'test_wfs_two_threads')
+        results: List[bool] = []
+        # Only one waiter has the node's graph guard condition in a wait set; the other is woken
+        # by it. Neither may raise or hang, and both return True.
+        waiters = [
+            threading.Thread(target=lambda: results.append(cli.wait_for_service(timeout_sec=10.0)))
+            for _ in range(2)]
+        for waiter in waiters:
+            waiter.start()
+        try:
+            # Let both waiters block in their graph waits before the server appears.
+            time.sleep(0.05)
+            srv = self.node.create_service(
+                GetParameters, 'test_wfs_two_threads',
+                lambda request, response: GetParameters.Response())
+            try:
+                for waiter in waiters:
+                    waiter.join()
+                self.assertEqual([True, True], results)
+            finally:
+                self.node.destroy_service(srv)
+        finally:
+            for waiter in waiters:
+                waiter.join()
+            self.node.destroy_client(cli)
+
+    def test_wait_for_service_waiter_takes_over_after_the_other_times_out(self) -> None:
+        cli = self.node.create_client(GetParameters, 'test_wfs_takes_over')
+        # Creating the client changed the graph; let those events go by so the short wait below
+        # times out.
+        for _ in range(20):
+            if not cli._wait_for_graph_change(100_000_000):
+                break
+        else:
+            self.fail('the graph kept changing for 2 s after creating the client')
+        short_result: List[bool] = []
+        long_result: List[bool] = []
+        # One graph wait each, without wait_for_service's loop, which would call again after
+        # 0.1 s and so take the guard condition on its own.
+        short = threading.Thread(
+            target=lambda: short_result.append(cli._wait_for_graph_change(200_000_000)))
+        long = threading.Thread(
+            target=lambda: long_result.append(cli._wait_for_graph_change(10_000_000_000)))
+        short.start()
+        # The short waiter has the guard condition; the long one waits on it.
+        time.sleep(0.05)
+        long.start()
+        try:
+            short.join()
+            self.assertEqual([False], short_result)
+            srv = self.node.create_service(
+                GetParameters, 'test_wfs_takes_over',
+                lambda request, response: GetParameters.Response())
+            try:
+                start = time.monotonic()
+                long.join()
+                self.assertEqual([True], long_result)
+                # If the short waiter left without handing over, the long one would sleep until
+                # its own 10 s deadline.
+                self.assertLess(time.monotonic() - start, 1.0)
+            finally:
+                self.node.destroy_service(srv)
+        finally:
+            short.join()
+            long.join()
+            self.node.destroy_client(cli)
+
+    def test_wait_for_service_timeout_is_wall_time_with_paused_sim_clock(self) -> None:
+        node = rclpy.create_node(
+            'TestClientSimTime', context=self.context, start_parameter_services=False,
+            parameter_overrides=[rclpy.parameter.Parameter('use_sim_time', value=True)])
+        cli = node.create_client(GetParameters, 'test_wfs_paused_sim_clock')
+        try:
+            # Nothing publishes /clock, so ROS time stands still while steady time runs out.
+            start = time.monotonic()
+            self.assertFalse(cli.wait_for_service(timeout_sec=1.0))
+            end = time.monotonic()
+            self.assertGreater(1.0, end - start - TIME_FUDGE)
+            self.assertLess(1.0, end - start + TIME_FUDGE)
+        finally:
+            node.destroy_client(cli)
+            node.destroy_node()
 
     def test_concurrent_calls_to_service(self) -> None:
         cli = self.node.create_client(GetParameters, 'get/parameters')

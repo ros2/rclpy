@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import threading
-import time
 from types import TracebackType
 from typing import Any
 from typing import Callable
@@ -56,6 +55,7 @@ from rclpy.type_support import ImplT
 from rclpy.type_support import Msg
 from rclpy.type_support import ResultT
 from rclpy.type_support import SendGoalServiceResponse
+from rclpy.utilities import _wait_for_graph_ready
 from rclpy.waitable import NumberOfEntities, Waitable
 from unique_identifier_msgs.msg import UUID
 
@@ -742,20 +742,16 @@ class ActionClient(Generic[GoalT, ResultT, FeedbackT, ImplT],
 
         Returns as soon as an action server is ready for this client.
 
-        :param timeout_sec: Number of seconds to wait until an action server is available.
-            If None, then wait indefinitely.
+        :param timeout_sec: Seconds of steady (monotonic) time to wait until an action server is
+            available, even when the node uses sim time. If None, then wait indefinitely.
         :return: True if an action server is available, False if the timeout is exceeded.
         """
-        # TODO(jacobperron): Remove arbitrary sleep time and return as soon as server is ready
-        #                    See https://github.com/ros2/rclpy/issues/58
-        sleep_time = 0.25
-        if timeout_sec is None:
-            timeout_sec = float('inf')
-        while self._node.context.ok() and not self.server_is_ready() and timeout_sec > 0.0:
-            time.sleep(sleep_time)
-            timeout_sec -= sleep_time
+        return _wait_for_graph_ready(
+            self.server_is_ready, self._wait_for_graph_change, self._node.context, timeout_sec)
 
-        return self.server_is_ready()
+    def _wait_for_graph_change(self, timeout_nsec: int) -> bool:
+        with self._node.handle:
+            return self._client_handle.wait_for_graph_change(timeout_nsec)
 
     def configure_introspection(
         self, clock: Clock,
