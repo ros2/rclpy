@@ -30,6 +30,7 @@ from test_msgs.msg import Empty
 
 
 NODE_NAME = 'test_node'
+CONTENT_FILTER_RMWS = ('rmw_fastrtps_cpp', 'rmw_fastdds_cpp', 'rmw_connextdds')
 
 
 @pytest.fixture(scope='session', autouse=True)
@@ -208,8 +209,7 @@ def test_subscription_publisher_count() -> None:
 
 def test_subscription_set_content_filter(test_node: Node) -> None:
 
-    if rclpy.get_rmw_implementation_identifier() != 'rmw_fastrtps_cpp' and \
-       rclpy.get_rmw_implementation_identifier() != 'rmw_connextdds':
+    if rclpy.get_rmw_implementation_identifier() not in CONTENT_FILTER_RMWS:
         pytest.skip('Content filter is now only supported in FastDDS and ConnextDDS.')
 
     topic_name = '/topic'
@@ -236,11 +236,12 @@ def test_subscription_is_cft_supported(test_node: Node) -> None:
 
     # The current rmw implementations for content filter support
     # rmw_fastrtps_cpp: Yes
+    # rmw_fastdds_cpp: Yes
     # rmw_connextdds: Yes
     # rmw_cyclonedds: No
     # rmw_zenoh: No
     rmw_implementation = rclpy.get_rmw_implementation_identifier()
-    rmw_cft_supported = rmw_implementation in ('rmw_fastrtps_cpp', 'rmw_connextdds')
+    rmw_cft_supported = rmw_implementation in CONTENT_FILTER_RMWS
 
     topic_name = '/topic'
     with test_node.create_subscription(
