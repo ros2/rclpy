@@ -229,7 +229,7 @@ ActionClient::is_action_server_available()
 bool
 ActionClient::wait_for_graph_change(int64_t timeout_nsec)
 {
-  return rclpy::wait_for_graph_change(node_, timeout_nsec);
+  return node_.wait_for_graph_change(timeout_nsec);
 }
 
 void
