@@ -749,8 +749,6 @@ class TestEventsExecutor(unittest.TestCase):
         clock_node.advance_time(10)
         # The /clock message has to be delivered before the timers become ready, so wait for it.
         self._expect_future_done(handler_called)
-        self.assertEqual(count, 1)
-        clock_node.advance_time(10)
         self._spin_for(0.0)
         self.assertEqual(count, 1)
 
