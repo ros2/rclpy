@@ -12,6 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import subprocess
+import sys
+import textwrap
 import threading
 
 import pytest
@@ -142,3 +145,26 @@ def test_shutdown_while_spinning_in_another_thread() -> None:
         assert not shutdown_thread.is_alive(), 'rclpy.shutdown() deadlocked'
         spin_thread.join(timeout=10.0)
         assert not spin_thread.is_alive()
+
+
+def test_destroy_guard_conditions_while_handling_sigint() -> None:
+    # Destroy guard conditions while the deferred signal handling thread triggers them.
+    # In a subprocess because a failure is a segmentation fault.
+    script = textwrap.dedent("""
+        import signal
+
+        import rclpy
+        from rclpy.signals import SignalHandlerGuardCondition
+
+        signal.signal(signal.SIGINT, lambda *_: None)
+        rclpy.init()
+        guard_conditions = [SignalHandlerGuardCondition() for _ in range(500)]
+        signal.raise_signal(signal.SIGINT)
+        while rclpy.ok():
+            pass
+        for guard_condition in reversed(guard_conditions):
+            guard_condition.destroy()
+    """)
+    result = subprocess.run(
+        [sys.executable, '-c', script], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr

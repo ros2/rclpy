@@ -398,6 +398,10 @@ register_sigterm_signal_handler()
 /// End with sentinel value instead of count to avoid mismatch if signal
 /// interrupts while adding or removing from the list
 std::atomic<rcl_guard_condition_t **> g_guard_conditions;
+// Held while the list is replaced or walked, so a guard condition can't be unregistered (and then
+// destroyed) while the deferred signal handling thread is triggering it.
+// Never locked from a signal handler.
+std::mutex g_guard_conditions_mutex;
 
 /// Trigger all registered guard conditions
 /**
@@ -408,6 +412,7 @@ std::atomic<rcl_guard_condition_t **> g_guard_conditions;
 static bool
 trigger_guard_conditions()
 {
+  std::lock_guard<std::mutex> lock(g_guard_conditions_mutex);
   rcl_guard_condition_t ** guard_conditions = g_guard_conditions.load();
   if (!guard_conditions || !guard_conditions[0]) {
     return false;
@@ -458,6 +463,7 @@ register_sigint_guard_condition(const GuardCondition & guard_condition)
 {
   check_signal_safety();
 
+  std::lock_guard<std::mutex> lock(g_guard_conditions_mutex);
   rcl_guard_condition_t * gc = guard_condition.rcl_ptr();
   rcl_guard_condition_t ** guard_conditions = g_guard_conditions.load();
 
@@ -502,6 +508,7 @@ register_sigint_guard_condition(const GuardCondition & guard_condition)
 void
 unregister_sigint_guard_condition(const GuardCondition & guard_condition)
 {
+  std::lock_guard<std::mutex> lock(g_guard_conditions_mutex);
   rcl_guard_condition_t * gc = guard_condition.rcl_ptr();
   rcl_guard_condition_t ** guard_conditions = g_guard_conditions.load();
 
